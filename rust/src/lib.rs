@@ -14,6 +14,8 @@ use unicode_normalization::UnicodeNormalization;
 mod model;
 #[cfg(feature = "python")]
 mod python;
+#[cfg(target_arch = "wasm32")]
+mod wasm;
 
 pub use model::{Model, Work};
 

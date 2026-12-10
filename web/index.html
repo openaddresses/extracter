@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Address parser playground</title>
+<meta name="claude:search" content="An interactive playground for a small multilingual address parser that runs in the browser with WebAssembly. Type or pick an address and it is marked up like a sorted envelope, with each part (house number, street, unit, city, region, postcode, country) highlighted and labelled. Also shows per-token model confidence and a batch mode that times many addresses at once.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800&family=Courier+Prime:wght@400;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work tool, technical but tactile
+   IDEA an airmail envelope that a sorting clerk marks up with highlighters
+   PICTURE the envelope itself: the typed address, each component highlighted and tagged, live
+   COLOUR postal blue field, white paper, airmail red and blue stripes, one colour per label
+   TYPE Archivo for headings, Courier Prime for the typed address, Inter for everything else
+   LAYOUT blue band with title and envelope full width; below, result and token confidence side by side, then batch */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0e1420);--ink:light-dark(#14171c,#e9edf3);--mute:light-dark(#5b6472,#9aa5b5);--line:light-dark(#dde2ea,#273246);--panel:light-dark(#f4f6fa,#151d2c);--blue:#12305e;--blue2:light-dark(#12305e,#0a1a35);--paper:light-dark(#ffffff,#f3f1ec);--paperink:#1b1d22;--red:#d7263d;--air:#2a5bd7;
+--c-name:light-dark(#7b4fb0,#b996e6);--c-house_number:light-dark(#c8102e,#ff7085);--c-street:light-dark(#1f56c8,#7fa6ff);--c-unit:light-dark(#b85c00,#ffad5c);--c-district:light-dark(#0b7f63,#4fd1ae);--c-city:light-dark(#00799e,#4cc7ee);--c-region:light-dark(#7d5a00,#e0b84a);--c-postcode:light-dark(#b0127a,#ff6fc8);--c-country:light-dark(#4a5560,#aab4c0)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:Archivo,Inter,sans-serif;letter-spacing:-.02em;line-height:1.05;margin:0}
+h1{font-size:clamp(32px,4.4vw,48px);font-weight:800;text-wrap:balance}
+h2{font-size:24px;font-weight:700;margin-bottom:6px}
+.band{padding-block:clamp(24px,3.5vw,52px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.top{background:var(--blue2);color:#fff}
+.head{display:flex;flex-wrap:wrap;gap:12px 32px;align-items:end;justify-content:space-between;margin-bottom:22px}
+.head p{margin:8px 0 0;color:#c7d3ea;max-width:60ch}
+.facts{display:flex;gap:28px;flex-wrap:wrap}
+.fact b{display:block;font:700 28px/1 Archivo,sans-serif;white-space:nowrap}
+.fact span{font-size:13px;color:#c7d3ea}
+.env{background:var(--paper);color:var(--paperink);border-radius:6px;padding:14px;background-image:repeating-linear-gradient(135deg,var(--red) 0 18px,var(--paper) 18px 26px,var(--air) 26px 44px,var(--paper) 44px 52px);box-shadow:0 18px 40px -24px #000}
+.env-in{background:var(--paper);border-radius:3px;padding:clamp(16px,3vw,34px);display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 24px}
+.stamp{grid-column:2;grid-row:1/span 2;width:84px;height:100px;border:2px dashed #9aa3b1;border-radius:4px;display:grid;place-items:center;text-align:center;font:600 12px/1.25 Inter,sans-serif;color:#5b6472;padding:6px}
+.stamp b{display:block;font:800 22px/1 Archivo,sans-serif;color:var(--blue)}
+.to{font:700 13px Inter,sans-serif;color:#5b6472;display:flex;gap:10px;align-items:center}
+#q{width:100%;font:400 20px/1.4 "Courier Prime",ui-monospace,monospace;color:var(--paperink);background:transparent;border:0;border-bottom:2px solid #c9ced8;padding:6px 0;resize:none;outline:none}
+#q:focus{border-bottom-color:var(--air)}
+.marked{grid-column:1/-1;font:400 clamp(20px,2.6vw,28px)/1 "Courier Prime",ui-monospace,monospace;display:flex;flex-wrap:wrap;align-items:flex-start;gap:14px 0;min-height:86px;padding-top:12px;white-space:pre-wrap}
+.seg{display:inline-flex;flex-direction:column;align-items:flex-start}
+.seg .t{padding:4px 2px 3px;line-height:1.25}
+.seg.on .t{background:color-mix(in srgb,var(--c) 16%,transparent);border-bottom:4px solid var(--c);border-radius:3px 3px 0 0}
+.seg .l{font:600 12px/1 Inter,sans-serif;color:var(--c);padding:5px 2px 0;white-space:nowrap}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
+.chip{font:500 14px Inter,sans-serif;color:#fff;background:#ffffff14;border:1px solid #ffffff38;border-radius:20px;padding:0 14px;min-height:40px;cursor:pointer}
+.chip:hover,.chip:focus-visible{background:#ffffff2e;outline:2px solid #fff;outline-offset:1px}
+.chip i{font-style:normal;color:#9fb4dc;margin-right:6px;font-weight:600}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px}
+.note{color:var(--mute);font-size:14px;margin:0 0 14px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:16px}
+table{border-collapse:collapse;width:100%}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:13px;color:var(--mute);font-weight:600}
+td.lab{white-space:nowrap;font-weight:600;color:var(--c)}
+td.lab::before{content:"";display:inline-block;width:10px;height:10px;border-radius:2px;background:var(--c);margin-right:8px}
+td.val{font-family:"Courier Prime",ui-monospace,monospace;font-size:17px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:12px}
+button.b{font:600 15px Inter,sans-serif;min-height:44px;padding:0 16px;border-radius:6px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+button.b.p{background:var(--air);border-color:var(--air);color:#fff}
+button.b:hover{border-color:var(--air)}
+button.b:focus-visible{outline:3px solid var(--air);outline-offset:2px}
+pre{overflow-x:auto;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:10px;font-size:13px;margin:10px 0 0;max-height:220px}
+.tok{display:grid;grid-template-columns:minmax(4.5em,max-content) minmax(0,1fr);gap:4px 12px;align-items:center;font-size:14px}
+.tok .w{font-family:"Courier Prime",ui-monospace,monospace;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:12em}
+.bar{position:relative;height:26px;background:var(--bg);border:1px solid var(--line);border-radius:4px;overflow:hidden}
+.bar i{position:absolute;inset:0 auto 0 0;background:color-mix(in srgb,var(--c) 30%,transparent);border-right:3px solid var(--c)}
+.bar span{position:relative;padding:0 8px;line-height:24px;white-space:nowrap;font-size:13px}
+.bar em{font-style:normal;color:var(--mute)}
+#batch{width:100%;min-height:200px;font:15px/1.5 "Courier Prime",ui-monospace,monospace;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:10px}
+#batch:focus{outline:3px solid var(--air);outline-offset:1px}
+.stat{font:700 20px Archivo,sans-serif;white-space:nowrap}
+.res{margin-top:16px;max-height:560px;overflow:auto;border:1px solid var(--line);border-radius:8px}
+.res .addr{font-family:"Courier Prime",ui-monospace,monospace;font-size:16px;line-height:2.1}
+.res .addr span{border-bottom:3px solid var(--c);background:color-mix(in srgb,var(--c) 13%,transparent);padding:1px 1px}
+.res .addr span::after{content:attr(data-l);font:600 11px Inter,sans-serif;color:var(--c);margin-left:4px;vertical-align:1px}
+.res td.n{color:var(--mute);font-size:13px;text-align:right;white-space:nowrap}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;margin-top:10px;color:var(--mute)}
+.legend b{color:var(--c);font-weight:600}
+.legend b::before{content:"";display:inline-block;width:10px;height:10px;border-radius:2px;background:var(--c);margin-right:6px;vertical-align:-1px}
+footer{color:var(--mute);font-size:14px}
+footer a{color:var(--air)}
+@media(max-width:760px){.grid{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.stamp{display:none}.env-in{grid-template-columns:minmax(0,1fr)}.env{padding:9px}#q{font-size:17px}table{font-size:13px}th,td{padding:6px 4px}}
+@media(prefers-reduced-motion:no-preference){.seg.on .t{transition:background .15s}}
+</style>
+</head>
+<body>
+<section class="band top">
+ <div class="wrap">
+  <div class="head">
+   <div>
+    <h1>Address parser playground</h1>
+    <p>The OpenAddresses token model, compiled to WebAssembly and running in this tab. Type any address; nothing leaves your browser.</p>
+   </div>
+   <div class="facts">
+    <div class="fact"><b id="f-size">18.3 MB</b><span>model download</span></div>
+    <div class="fact"><b id="f-lat">…</b><span>per parse, this browser</span></div>
+   </div>
+  </div>
+  <div class="env">
+   <div class="env-in">
+    <label class="to" for="q">TO</label>
+    <div class="stamp"><div><b>OA</b>token<br>model</div></div>
+    <textarea id="q" rows="1" spellcheck="false" autocomplete="off">350 5th Ave Suite 3400 New York NY 10118</textarea>
+    <div class="marked" id="marked" aria-live="polite"><span class="note" id="loading">Loading model…</span></div>
+   </div>
+  </div>
+  <div class="chips" id="chips"></div>
+ </div>
+</section>
+
+<section class="band">
+ <div class="wrap grid">
+  <div>
+   <h2>Components</h2>
+   <p class="note">Offsets count Unicode code points. Copy gives the JSON the parser returns.</p>
+   <div class="panel">
+    <table><thead><tr><th>Label</th><th>Value</th></tr></thead><tbody id="comps"></tbody></table>
+    <div class="row"><button class="b" id="copy" type="button">Copy JSON</button><span class="note" id="copied" style="margin:0"></span></div>
+    <pre id="json"></pre>
+   </div>
+  </div>
+  <div>
+   <h2>Token confidence</h2>
+   <p class="note">Each token's most likely tag (B begins a component, I continues it), with the runner-up. Low bars show where the model is unsure.</p>
+   <div class="panel"><div class="tok" id="toks"></div></div>
+  </div>
+ </div>
+</section>
+
+<section class="band" style="padding-top:0">
+ <div class="wrap">
+  <h2>Batch</h2>
+  <p class="note">One address per line. Preloaded with the 60 hand-labelled test addresses; paste your own to see how it does.</p>
+  <textarea id="batch" spellcheck="false"></textarea>
+  <div class="row"><button class="b p" id="run" type="button">Parse all</button><button class="b" id="copyb" type="button">Copy as JSON lines</button><span class="stat" id="bstat"></span></div>
+  <div class="legend" id="legend"></div>
+  <div class="res" id="res" hidden><table><tbody id="rows"></tbody></table></div>
+ </div>
+</section>
+
+<footer class="band" style="padding-top:0">
+ <div class="wrap">Token tagger trained on OpenAddresses and All the Places data: hashed token features, four dilated convolution layers, int8 embeddings. The same Rust code runs natively at about 50 µs per address; browsers add WebAssembly and JSON overhead.</div>
+</footer>
+
+<script>
+{
+const LABELS = ["name","house_number","street","unit","district","city","region","postcode","country"];
+const NICE = {name:"name",house_number:"house number",street:"street",unit:"unit",district:"district",city:"city",region:"region",postcode:"postcode",country:"country"};
+const EXAMPLES = [
+ ["US","350 5th Ave Suite 3400 New York NY 10118"],["GB","Flat 3, 221B Baker St, London NW1 6XE, United Kingdom"],
+ ["CA","1000 rue De La Gauchetière O, Montréal, QC H3B 4W5"],["DE","Saarbrückener Str. 230, 38116 Braunschweig, Deutschland"],
+ ["FR","12 bis avenue des Champs-Élysées 75008 Paris"],["ES","C/ Mayor, 5, 3º B, 28013 Madrid, España"],
+ ["BR","Avenida Paulista, 1578 - Bela Vista, São Paulo - SP, 01310-200"],["AU","Unit 4/12 Haugh St, Lovely Banks VIC 3213"],
+ ["RU","ул. Тверская, д. 7, Москва, 125009"],["JP","〒100-8111 東京都千代田区千代田1-1"],["KR","서울특별시 송파구 올림픽로 300"],
+ ["TW","台北市信義區信義路五段7號"],["SA","شارع الملك فهد 6443، الرياض 12345"],["TR","İstiklal Caddesi No:25, Beyoğlu, İstanbul"]];
+const GOLD = `1600 Pennsylvania Ave, Washington, DC
+1600 Pennsylvania Avenue NW, Washington, DC 20500
+350 5th Ave Suite 3400 New York NY 10118
+123 main st apt 4b springfield il 62704
+Starbucks, 1912 Pike Pl, Seattle, WA 98101
+4059 Mt Lee Dr, Hollywood, CA 90068, USA
+742 Evergreen Terrace
+Minneapolis, MN
+02139
+77 Massachusetts Ave #32-123, Cambridge MA 02139
+W5823 County Road N, Plymouth, WI
+290 Bremner Blvd, Toronto, ON M5V 3L9, Canada
+1000 rue De La Gauchetière O, Montréal, QC H3B 4W5
+10 Downing Street, London SW1A 2AA
+Flat 3, 221B Baker St, London NW1 6XE, United Kingdom
+Unit 4/12 Haugh St, Lovely Banks VIC 3213
+Sydney Opera House, Bennelong Point, Sydney NSW 2000, Australia
+15 Queen Street, Auckland 1010, New Zealand
+Platz der Republik 1, 11011 Berlin
+Saarbrückener Str. 230, 38116 Braunschweig, Deutschland
+hauptstrasse 5a 8001 zürich
+Stephansplatz 3, 1010 Wien, Österreich
+55 Rue du Faubourg Saint-Honoré, 75008 Paris, France
+12 bis avenue des Champs-Élysées 75008 Paris
+Calle de Alcalá 42, 28014 Madrid
+C/ Mayor, 5, 3º B, 28013 Madrid, España
+Via del Corso 300, 00186 Roma RM
+Piazza San Marco 1, 30124 Venezia, Italia
+Damrak 1, 1012 LG Amsterdam
+Rue de la Loi 16, 1000 Bruxelles, Belgique
+Avenida Paulista, 1578 - Bela Vista, São Paulo - SP, 01310-200
+Rua Perimetral, 74, Centro, Araguaína - TO, 77823-380, Brasil
+Av. Paseo de la Reforma 505, Cuauhtémoc, 06500 Ciudad de México, CDMX
+Av. Corrientes 1234, C1043 CABA, Argentina
+ul. Marszałkowska 10/16, 00-590 Warszawa
+Václavské náměstí 68, 110 00 Praha 1
+Drottninggatan 53, 111 21 Stockholm
+Karl Johans gate 22, 0159 Oslo, Norge
+Mannerheimintie 1 A 5, 00100 Helsinki
+ул. Тверская, д. 7, Москва, 125009
+Невский проспект 28, Санкт-Петербург
+Λεωφόρος Βασιλίσσης Σοφίας 2, Αθήνα 106 74
+İstiklal Caddesi No:25, Beyoğlu, İstanbul
+〒100-8111 東京都千代田区千代田1-1
+島根県松江市大野町315
+서울특별시 송파구 올림픽로 300
+경상북도 경주시 봉황로 33-1
+台北市信義區信義路五段7號
+湖北省武汉市武昌区彭刘杨路192号
+香港中西區白加道27號
+9 กรุงเกษม พระนคร Bangkok 10200
+شارع الملك فهد 6443، الرياض 12345
+רחוב הרצל 15, תל אביב
+1 Infinite Loop, Cupertino, CA 95014
+PO Box 1234, Anchorage AK 99501
+Chicago IL 60601
+75001 Paris
+Main Street, Dublin 2, Ireland
+Kemang Raya No. 8, Jakarta Selatan 12730, Indonesia
+12 MG Road, Bengaluru, Karnataka 560001`;
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const cvar = l => `--c:var(--c-${LABELS.includes(l) ? l : "country"})`;
+const store = {get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+const enc = new TextEncoder(), dec = new TextDecoder();
+let X = null, last = null;
+
+$("chips").innerHTML = EXAMPLES.map(([cc, t], i) => `<button class="chip" type="button" data-i="${i}"><i>${cc}</i>${esc(t.length > 26 ? t.slice(0, 25) + "…" : t)}</button>`).join("");
+$("legend").innerHTML = LABELS.map(l => `<b style="${cvar(l)}">${NICE[l]}</b>`).join("");
+$("batch").value = store.get("ap.batch") || GOLD;
+const saved = store.get("ap.q"); if (saved) $("q").value = saved;
+
+function parse(text) {
+  const b = enc.encode(text), p = X.ap_alloc(b.length);
+  new Uint8Array(X.memory.buffer, p, b.length).set(b);
+  const n = X.ap_parse(p, b.length);
+  X.ap_free(p, b.length);
+  return JSON.parse(dec.decode(new Uint8Array(X.memory.buffer, X.ap_out_ptr(), n)));
+}
+// the parser turns newlines into ", " before tagging; mirror that so offsets line up
+const norm = t => t.replace(/[\r\n]+/g, ", ");
+
+function segments(text, comps) {
+  const cps = Array.from(text), out = []; let pos = 0;
+  for (const [l, , a, b] of comps) {
+    if (a > pos) out.push([null, cps.slice(pos, a).join("")]);
+    out.push([l, cps.slice(a, b).join("")]); pos = b;
+  }
+  if (pos < cps.length) out.push([null, cps.slice(pos).join("")]);
+  return out;
+}
+
+function timeIt(text) {
+  const n = 30, t0 = performance.now();
+  for (let i = 0; i < n; i++) parse(text);
+  return (performance.now() - t0) * 1000 / n;
+}
+
+function render() {
+  if (!X) return;
+  const text = norm($("q").value);
+  store.set("ap.q", $("q").value);
+  const r = parse(text); last = r;
+  $("marked").innerHTML = text.trim() ? segments(text, r.components).map(([l, s]) => l
+    ? `<span class="seg on" style="${cvar(l)}"><span class="t">${esc(s)}</span><span class="l">${NICE[l] || esc(l)}</span></span>`
+    : `<span class="seg"><span class="t">${esc(s)}</span></span>`).join("") : `<span class="note">Type an address above.</span>`;
+  $("comps").innerHTML = r.components.length ? r.components.map(([l, v]) => `<tr style="${cvar(l)}"><td class="lab">${NICE[l] || esc(l)}</td><td class="val">${esc(v)}</td></tr>`).join("")
+    : `<tr><td colspan="2" class="note">No components found.</td></tr>`;
+  $("json").textContent = JSON.stringify(r.components.map(([label, value, start, end]) => ({label, value, start, end})), null, 1);
+  const cps = Array.from(text);
+  $("toks").innerHTML = r.tokens.map(([a, b, top]) => {
+    const [tag, p] = top[0], lab = tag === "O" ? "country" : tag.slice(2), alt = top[1];
+    return `<div class="w" title="${esc(cps.slice(a, b).join(""))}">${esc(cps.slice(a, b).join(""))}</div>
+      <div class="bar" style="${cvar(lab)}"><i style="width:${(p * 100).toFixed(1)}%"></i><span>${esc(tag)} ${(p * 100).toFixed(1)}% <em>· ${esc(alt[0])} ${(alt[1] * 100).toFixed(1)}%</em></span></div>`;
+  }).join("") || `<span class="note">No tokens.</span>`;
+  if (text.trim()) $("f-lat").textContent = `${Math.round(timeIt(text))} µs`;
+}
+
+function runBatch() {
+  if (!X) return;
+  const lines = $("batch").value.split("\n").map(s => s.trim()).filter(Boolean);
+  store.set("ap.batch", $("batch").value);
+  const t0 = performance.now();
+  const results = lines.map(t => [t, parse(t)]);
+  const ms = performance.now() - t0;
+  $("bstat").textContent = `${lines.length} addresses in ${ms.toFixed(1)} ms · ${Math.round(ms * 1000 / Math.max(1, lines.length))} µs each`;
+  $("rows").innerHTML = results.map(([t, r], i) => `<tr><td class="n">${i + 1}</td><td class="addr">${segments(t, r.components).map(([l, s]) => l ? `<span style="${cvar(l)}" data-l="${NICE[l] || esc(l)}">${esc(s)}</span>` : esc(s)).join("")}</td></tr>`).join("");
+  $("res").hidden = false;
+  return results;
+}
+
+let batchResults = null;
+$("q").addEventListener("input", () => { $("q").style.height = "auto"; $("q").style.height = $("q").scrollHeight + "px"; render(); });
+$("chips").addEventListener("click", e => { const b = e.target.closest(".chip"); if (!b) return; $("q").value = EXAMPLES[+b.dataset.i][1]; $("q").dispatchEvent(new Event("input")); });
+$("run").addEventListener("click", () => { batchResults = runBatch(); });
+$("copy").addEventListener("click", async () => {
+  try { await navigator.clipboard.writeText($("json").textContent); $("copied").textContent = "Copied"; }
+  catch (e) { $("copied").textContent = "Copy was blocked; select the JSON below instead"; }
+});
+$("copyb").addEventListener("click", async () => {
+  batchResults = batchResults || runBatch();
+  if (!batchResults) return;
+  const txt = batchResults.map(([t, r]) => JSON.stringify({text: t, components: Object.fromEntries(r.components.map(([l, v]) => [l, v]))})).join("\n");
+  try { await navigator.clipboard.writeText(txt); $("bstat").textContent = `Copied ${batchResults.length} lines`; }
+  catch (e) { $("bstat").textContent = "Copy was blocked by the browser"; }
+});
+
+async function fetchBytes(url, onProgress) {
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`${url}: HTTP ${res.status}`);
+  const total = +res.headers.get("content-length") || 0;
+  if (!res.body || !res.body.getReader) return new Uint8Array(await res.arrayBuffer());
+  const reader = res.body.getReader(), parts = []; let got = 0;
+  for (;;) { const {done, value} = await reader.read(); if (done) break; parts.push(value); got += value.length; onProgress(got, total); }
+  const out = new Uint8Array(got); let o = 0; for (const p of parts) { out.set(p, o); o += p.length; }
+  return out;
+}
+
+(async () => {
+  try {
+    const mb = n => (n / 1e6).toFixed(1);
+    const wasm = await fetchBytes("addressparser.wasm", (g, t) => { $("loading").textContent = `Loading model ${mb(g)}${t ? " / " + mb(t) : ""} MB…`; });
+    $("f-size").textContent = `${mb(wasm.length)} MB`;
+    $("loading").textContent = "Starting parser…";
+    const {instance} = await WebAssembly.instantiate(wasm, {});
+    const x = instance.exports, err = x.ap_load_embedded();
+    if (err) throw new Error(dec.decode(new Uint8Array(x.memory.buffer, x.ap_out_ptr(), err)));
+    X = x;
+    $("q").dispatchEvent(new Event("input"));
+    batchResults = runBatch();
+  } catch (e) {
+    $("marked").innerHTML = `<span class="note">Could not load the parser: ${esc(e.message)}</span>`;
+  }
+})();
+}
+</script>
+</body>
+</html>

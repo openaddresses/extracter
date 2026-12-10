@@ -18,6 +18,7 @@ pyo3 = { version = "0.30", features = ["extension-module", "abi3-py39"], optiona
 
 [features]
 python = ["dep:pyo3"]
+embed-model = []  # wasm: compile $AP_MODEL into the module
 
 [profile.release]
 lto = true
