@@ -318,11 +318,27 @@ async function fetchBytes(url, onProgress) {
 (async () => {
   try {
     const mb = n => (n / 1e6).toFixed(1);
-    const wasm = await fetchBytes("addressparser.wasm", (g, t) => { $("loading").textContent = `Loading model ${mb(g)}${t ? " / " + mb(t) : ""} MB…`; });
-    $("f-size").textContent = `${mb(wasm.length)} MB`;
+    // the model ships as base64 text chunks (see web/build.sh); fetch them in parallel
+    const manifest = JSON.parse(dec.decode(await fetchBytes("model.json", () => {})));
+    const got = manifest.chunks.map(() => 0);
+    const show = () => { $("loading").textContent = `Loading model ${mb(got.reduce((a, b) => a + b, 0) * 3 / 4)} / ${mb(manifest.bytes)} MB…`; };
+    const [wasm, ...chunks] = await Promise.all([
+      fetchBytes("addressparser.wasm", () => {}),
+      ...manifest.chunks.map((name, i) => fetchBytes(name, g => { got[i] = g; show(); }))]);
     $("loading").textContent = "Starting parser…";
+    const model = new Uint8Array(manifest.bytes); let off = 0;
+    for (const c of chunks) {
+      const bin = atob(dec.decode(c));
+      for (let i = 0; i < bin.length; i++) model[off + i] = bin.charCodeAt(i);
+      off += bin.length;
+    }
+    if (off !== manifest.bytes) throw new Error(`model is ${off} bytes, expected ${manifest.bytes}`);
+    $("f-size").textContent = `${mb(model.length)} MB`;
     const {instance} = await WebAssembly.instantiate(wasm, {});
-    const x = instance.exports, err = x.ap_load_embedded();
+    const x = instance.exports, p = x.ap_alloc(model.length);
+    new Uint8Array(x.memory.buffer, p, model.length).set(model);
+    const err = x.ap_load(p, model.length);
+    x.ap_free(p, model.length);
     if (err) throw new Error(dec.decode(new Uint8Array(x.memory.buffer, x.ap_out_ptr(), err)));
     X = x;
     $("q").dispatchEvent(new Event("input"));
