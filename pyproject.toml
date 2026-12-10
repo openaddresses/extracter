@@ -27,6 +27,9 @@ bench = [
 dev = [
     "maturin>=1.16.0",
 ]
+llm = [
+    "mlx-lm>=0.32.2",
+]
 train = [
     "babel>=2.19.0",
     "duckdb>=2.0.1",
