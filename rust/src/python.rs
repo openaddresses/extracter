@@ -95,8 +95,29 @@ impl PyParser {
     }
 }
 
+/// libpostal-style (value, label) pairs: lowercased values, libpostal label names.
+#[pyfunction]
+fn _to_libpostal(parser: &PyParser, text: &str) -> Vec<(String, &'static str)> {
+    let mut s = parser.scratch.borrow_mut();
+    crate::compat::to_libpostal(&parser.inner.parse_with(text, &mut s))
+}
+
+/// Default model path (ADDRESSPARSER_MODEL, ADDRESSPARSER_DATA_DIR, XDG data dir).
+#[pyfunction]
+fn default_model_path() -> String {
+    crate::compat::default_model_path().to_string_lossy().into_owned()
+}
+
+#[pyfunction]
+fn _missing_model_message(path: &str, err: &str) -> String {
+    crate::compat::missing_model_message(std::path::Path::new(path), err)
+}
+
 #[pymodule]
-fn addressparser_native(m: &Bound<'_, PyModule>) -> PyResult<()> {
+fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_class::<PyParser>()?;
+    m.add_function(wrap_pyfunction!(_to_libpostal, m)?)?;
+    m.add_function(wrap_pyfunction!(default_model_path, m)?)?;
+    m.add_function(wrap_pyfunction!(_missing_model_message, m)?)?;
     Ok(())
 }

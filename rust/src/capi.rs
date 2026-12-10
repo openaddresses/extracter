@@ -6,7 +6,9 @@
 
 use std::ffi::{c_char, CStr, CString};
 use std::ptr;
+use std::sync::RwLock;
 
+use crate::compat;
 use crate::{Component, Parser};
 
 pub struct ApParser(Parser);
@@ -167,5 +169,136 @@ pub unsafe extern "C" fn ap_result_free(r: *mut ApResult) {
 pub unsafe extern "C" fn ap_string_free(s: *mut c_char) {
     if !s.is_null() {
         drop(CString::from_raw(s));
+    }
+}
+
+// ---------------------------------------------------------------------------------------
+// libpostal-compatible interface (bindings/c/libpostal/libpostal.h): the parser half of
+// libpostal's API, so C code can switch by linking -laddressparser instead of -lpostal.
+// The model comes from compat::default_model_path() or libpostal_setup_parser_datadir().
+
+static GLOBAL: RwLock<Option<Parser>> = RwLock::new(None);
+
+#[repr(C)]
+pub struct LibpostalResponse {
+    pub num_components: usize,
+    pub components: *mut *mut c_char,
+    pub labels: *mut *mut c_char,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct LibpostalOptions {
+    pub language: *mut c_char,
+    pub country: *mut c_char,
+}
+
+fn global_load(path: std::path::PathBuf) -> bool {
+    let mut g = GLOBAL.write().unwrap_or_else(|e| e.into_inner());
+    if g.is_some() {
+        return true;
+    }
+    match Parser::from_file(&path) {
+        Ok(p) => {
+            *g = Some(p);
+            true
+        }
+        Err(e) => {
+            eprintln!("{}", compat::missing_model_message(&path, &e));
+            false
+        }
+    }
+}
+
+/// libpostal loads several models here; we have nothing to do until the parser.
+#[no_mangle]
+pub extern "C" fn libpostal_setup() -> bool {
+    true
+}
+
+/// # Safety
+/// `datadir` is ignored; accepted for compatibility.
+#[no_mangle]
+pub unsafe extern "C" fn libpostal_setup_datadir(_datadir: *mut c_char) -> bool {
+    true
+}
+
+#[no_mangle]
+pub extern "C" fn libpostal_teardown() {}
+
+/// Load the model from the default location (see compat::default_model_path).
+#[no_mangle]
+pub extern "C" fn libpostal_setup_parser() -> bool {
+    global_load(compat::default_model_path())
+}
+
+/// Load `datadir`/model.bin (or `datadir` itself if it is a file).
+///
+/// # Safety
+/// `datadir` must be NULL or a NUL-terminated string.
+#[no_mangle]
+pub unsafe extern "C" fn libpostal_setup_parser_datadir(datadir: *mut c_char) -> bool {
+    if datadir.is_null() {
+        return libpostal_setup_parser();
+    }
+    let dir = std::path::PathBuf::from(CStr::from_ptr(datadir).to_string_lossy().into_owned());
+    global_load(if dir.is_file() { dir } else { dir.join("model.bin") })
+}
+
+#[no_mangle]
+pub extern "C" fn libpostal_teardown_parser() {
+    *GLOBAL.write().unwrap_or_else(|e| e.into_inner()) = None;
+}
+
+#[no_mangle]
+pub extern "C" fn libpostal_get_address_parser_default_options() -> LibpostalOptions {
+    LibpostalOptions { language: ptr::null_mut(), country: ptr::null_mut() }
+}
+
+fn c_strings(v: Vec<String>) -> *mut *mut c_char {
+    let mut ptrs: Vec<*mut c_char> =
+        v.into_iter().map(|s| CString::new(s.replace('\0', " ")).unwrap().into_raw()).collect();
+    ptrs.shrink_to_fit();
+    let p = ptrs.as_mut_ptr();
+    std::mem::forget(ptrs);
+    p
+}
+
+/// Parse an address; `options` (language, country) are accepted and ignored, since the
+/// model is multilingual. Returns NULL if no parser is loaded. Free with
+/// libpostal_address_parser_response_destroy.
+///
+/// # Safety
+/// `address` must be a NUL-terminated string.
+#[no_mangle]
+pub unsafe extern "C" fn libpostal_parse_address(address: *mut c_char, _options: LibpostalOptions) -> *mut LibpostalResponse {
+    if address.is_null() {
+        return ptr::null_mut();
+    }
+    let g = GLOBAL.read().unwrap_or_else(|e| e.into_inner());
+    let Some(parser) = g.as_ref() else {
+        eprintln!("addressparser: call libpostal_setup_parser() before libpostal_parse_address()");
+        return ptr::null_mut();
+    };
+    let text = CStr::from_ptr(address).to_string_lossy();
+    let pairs = compat::to_libpostal(&parser.parse(&text));
+    let n = pairs.len();
+    let (values, labels): (Vec<String>, Vec<String>) = pairs.into_iter().map(|(v, l)| (v, l.to_string())).unzip();
+    Box::into_raw(Box::new(LibpostalResponse { num_components: n, components: c_strings(values), labels: c_strings(labels) }))
+}
+
+/// # Safety
+/// `r` must come from libpostal_parse_address (or be NULL), freed once.
+#[no_mangle]
+pub unsafe extern "C" fn libpostal_address_parser_response_destroy(r: *mut LibpostalResponse) {
+    if r.is_null() {
+        return;
+    }
+    let r = Box::from_raw(r);
+    for arr in [r.components, r.labels] {
+        let v = Vec::from_raw_parts(arr, r.num_components, r.num_components);
+        for s in v {
+            drop(CString::from_raw(s));
+        }
     }
 }

@@ -12,3 +12,11 @@ for (const t of ["😀 Straße 5\n10115 Berlin", "東京都千代田区千代田
   for (const c of parser.parse(t)) assert.equal(t.slice(c.start, c.end), c.value);
 assert.ok(parser.explain("10 Downing St").tokens.length === 3);
 console.log("ok", parser.parse("Flat 3, 221B Baker St, London NW1 6XE"));
+
+// node-postal-style interface
+import { loadPostal } from "./addressparser.mjs";
+const postal = await loadPostal({ wasm: fs.readFileSync(new URL("addressparser.wasm", import.meta.url)), model: fs.readFileSync(model) });
+assert.deepEqual(postal.parser.parse_address("Flat 3, 221B Baker St., London NW1 6XE"), [
+  { value: "flat 3", component: "unit" }, { value: "221b", component: "house_number" },
+  { value: "baker st.", component: "road" }, { value: "london", component: "city" }, { value: "nw1 6xe", component: "postcode" }]);
+console.log("ok node-postal interface");

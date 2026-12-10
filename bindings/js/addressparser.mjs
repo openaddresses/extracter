@@ -96,3 +96,38 @@ export class AddressParser {
     };
   }
 }
+
+// ---------------------------------------------------------------------------------------
+// node-postal compatibility. node-postal loads synchronously at require time; here load once:
+//
+//   // before: const postal = require("node-postal");
+//   import { loadPostal } from "./addressparser.mjs";
+//   const postal = await loadPostal({ model: "model.bin" });
+//   postal.parser.parse_address("781 Franklin Ave Crown Heights Brooklyn NY 11216");
+//   // [{ value: "781", component: "house_number" }, { value: "franklin ave", component: "road" }, ...]
+//
+// Values are lowercased with whitespace collapsed and labels use libpostal's names.
+
+const LIBPOSTAL_LABEL = {
+  name: "house", house_number: "house_number", street: "road", unit: "unit", district: "suburb",
+  city: "city", region: "state", postcode: "postcode", country: "country",
+};
+
+/** Our components as libpostal-style [{value, component}]. */
+export function toLibpostal(components) {
+  return components.map(({ label, value }) => ({
+    value: value.split(/\s+/).filter(Boolean).join(" ").toLowerCase(),
+    component: LIBPOSTAL_LABEL[label] || "house",
+  }));
+}
+
+/** Load a parser and wrap it in node-postal's shape: { parser: { parse_address } }. */
+export async function loadPostal(options) {
+  const parser = await AddressParser.load(options);
+  return {
+    parser: {
+      // options ({language, country}) are accepted and ignored: the model is multilingual
+      parse_address: (address, _options) => toLibpostal(parser.parse(String(address))),
+    },
+  };
+}

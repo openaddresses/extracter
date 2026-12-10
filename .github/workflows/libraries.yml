@@ -1,0 +1,202 @@
+name: libraries
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  MODEL_URL: https://openaddresses.github.io/extracter/model.bin
+  CARGO_TERM_COLOR: always
+
+jobs:
+  native:
+    name: native (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Download model
+        shell: bash
+        run: curl -sSfL -o model.bin "$MODEL_URL"
+      - name: Rust tests
+        shell: bash
+        run: ADDRESSPARSER_MODEL=$PWD/model.bin cargo test --release --manifest-path rust/Cargo.toml
+      - name: Build native library
+        shell: bash
+        run: |
+          # macOS: make the dylib relocatable (found through the loader's rpath)
+          if [ "$RUNNER_OS" = macOS ]; then export RUSTFLAGS="-C link-arg=-Wl,-install_name,@rpath/libaddressparser.dylib"; fi
+          cargo build --release --lib --manifest-path rust/Cargo.toml
+      - name: C, C++ and libpostal-compatible examples
+        if: runner.os != 'Windows'
+        run: |
+          R=$PWD/rust/target/release
+          cc -Wall -o lp bindings/c/libpostal_example.c -Ibindings/c -L$R -laddressparser -Wl,-rpath,$R
+          ADDRESSPARSER_MODEL=$PWD/model.bin ./lp "10 Downing Street, London SW1A 2AA" | tee lp.out
+          grep -q "road: downing street" lp.out
+          c++ -std=c++17 -Wall -o cppex bindings/cpp/example.cpp -Ibindings/cpp -L$R -laddressparser -Wl,-rpath,$R
+          ./cppex model.bin "Flat 3, 221B Baker St, London NW1 6XE"
+      - uses: actions/setup-go@v5
+        if: runner.os != 'Windows'
+        with:
+          go-version: stable
+          cache: false
+      - name: Go tests
+        if: runner.os != 'Windows'
+        working-directory: bindings/go
+        run: |
+          R=$GITHUB_WORKSPACE/rust/target/release
+          export CGO_LDFLAGS="-L$R -Wl,-rpath,$R" AP_MODEL=$GITHUB_WORKSPACE/model.bin ADDRESSPARSER_MODEL=$GITHUB_WORKSPACE/model.bin
+          go vet ./...
+          go test -v ./...
+      - uses: actions/setup-java@v4
+        if: runner.os != 'Windows'
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Java build and examples
+        if: runner.os != 'Windows'
+        working-directory: bindings/java
+        run: |
+          mvn -B -q package -DskipTests
+          mvn -B -q dependency:build-classpath -Dmdep.outputFile=cp.txt
+          mvn -B -q test-compile
+          CP="target/classes:target/test-classes:$(cat cp.txt)"
+          LIB=-Djna.library.path=$GITHUB_WORKSPACE/rust/target/release
+          java $LIB -cp "$CP" org.openaddresses.addressparser.Example $GITHUB_WORKSPACE/model.bin "10 Downing Street, London SW1A 2AA"
+          ADDRESSPARSER_MODEL=$GITHUB_WORKSPACE/model.bin java $LIB -cp "$CP" org.openaddresses.addressparser.PostalExample "Flat 3, 221B Baker St., London NW1 6XE"
+      - name: Package
+        shell: bash
+        run: |
+          case "$RUNNER_OS" in
+            Linux) os=linux ;; macOS) os=macos ;; Windows) os=windows ;;
+          esac
+          name=addressparser-native-$os-$(uname -m)
+          mkdir -p "$name/include"
+          cp -r bindings/c/addressparser.h bindings/c/libpostal bindings/cpp/addressparser.hpp "$name/include/"
+          sed -i.bak 's#"../c/addressparser.h"#"addressparser.h"#' "$name/include/addressparser.hpp" && rm "$name/include/addressparser.hpp.bak"
+          R=rust/target/release
+          for f in $R/libaddressparser.so $R/libaddressparser.dylib $R/libaddressparser.a $R/addressparser.dll $R/addressparser.dll.lib $R/addressparser.lib; do
+            [ -f "$f" ] && cp "$f" "$name/"
+          done
+          echo "NAME=$name" >> "$GITHUB_ENV"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.NAME }}
+          path: ${{ env.NAME }}
+
+  wasm:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Build wasm
+        run: web/build.sh --wasm-only
+      - name: JavaScript tests
+        working-directory: bindings/js
+        run: |
+          curl -sSfL -o model.bin "$MODEL_URL"
+          node test.mjs model.bin
+      - name: Package
+        run: |
+          mkdir -p addressparser-js
+          cp bindings/js/addressparser.mjs bindings/js/addressparser.wasm bindings/js/package.json addressparser-js/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: addressparser-js
+          path: addressparser-js
+
+  python:
+    name: python (${{ matrix.platform.name }})
+    runs-on: ${{ matrix.platform.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        platform:
+          - { name: linux-x86_64, os: ubuntu-latest, target: x86_64, test: true }
+          - { name: linux-aarch64, os: ubuntu-latest, target: aarch64, test: false }
+          - { name: macos-arm64, os: macos-latest, target: aarch64, test: true }
+          - { name: macos-x86_64, os: macos-latest, target: x86_64, test: false }
+          - { name: windows-x86_64, os: windows-latest, target: x64, test: true }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Build wheel
+        uses: PyO3/maturin-action@v1
+        with:
+          target: ${{ matrix.platform.target }}
+          args: --release --out dist -m rust/Cargo.toml
+          manylinux: auto
+      - name: Test wheel
+        if: matrix.platform.test
+        shell: bash
+        run: |
+          python -m pip install --no-index --find-links dist addressparser-native
+          curl -sSfL -o model.bin "$MODEL_URL"
+          ADDRESSPARSER_MODEL=model.bin python - <<'PY'
+          from addressparser_native import Parser
+          from addressparser_native.postal.parser import parse_address
+          p = Parser("model.bin")
+          d = p.parse_dict("1600 Pennsylvania Ave NW, Washington, DC 20500")
+          assert d["house_number"] == "1600" and d["postcode"] == "20500", d
+          r = parse_address("Flat 3, 221B Baker St., London NW1 6XE")
+          assert ("baker st.", "road") in r, r
+          print(d, r)
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wheel-${{ matrix.platform.name }}
+          path: dist
+
+  sdist:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: PyO3/maturin-action@v1
+        with:
+          command: sdist
+          args: --out dist -m rust/Cargo.toml
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sdist
+          path: dist
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [native, wasm, python, sdist]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+      - name: Collect release files
+        run: |
+          mkdir release
+          for d in artifacts/addressparser-native-* artifacts/addressparser-js; do
+            tar -czf "release/$(basename "$d").tar.gz" -C artifacts "$(basename "$d")"
+          done
+          cp artifacts/wheel-*/*.whl artifacts/sdist/*.tar.gz release/
+          ls -la release
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" release/* --repo "$GITHUB_REPOSITORY" --generate-notes

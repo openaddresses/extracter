@@ -12,6 +12,7 @@ use unicode_general_category::{get_general_category, GeneralCategory as GC};
 use unicode_normalization::UnicodeNormalization;
 
 mod model;
+pub mod compat;
 #[cfg(feature = "python")]
 mod python;
 #[cfg(target_arch = "wasm32")]
@@ -502,8 +503,9 @@ mod tests {
 
     #[test]
     fn offsets_point_into_the_original_text() {
-        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../checkpoints/tok-v3/model.bin");
-        let Ok(p) = Parser::from_file(path) else { return };  // model not present in CI
+        let path = std::env::var("ADDRESSPARSER_MODEL")
+            .unwrap_or_else(|_| concat!(env!("CARGO_MANIFEST_DIR"), "/../checkpoints/tok-v3/model.bin").into());
+        let Ok(p) = Parser::from_file(&path) else { return };  // no model available
         for text in ["10 Downing Street\nLondon SW1A 2AA", "Straße 5\r\n\r\n10115 Berlin", "東京都千代田区千代田1-1"] {
             for c in p.parse(text) {
                 assert_eq!(&text[c.start_byte..c.end_byte], c.value);

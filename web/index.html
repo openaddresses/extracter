@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Address parser playground</title>
-<meta name="claude:search" content="An interactive playground for a small multilingual address parser that runs in the browser with WebAssembly. Type or pick an address and it is marked up like a sorted envelope, with each part (house number, street, unit, city, region, postcode, country) highlighted and labelled. Also shows per-token model confidence, a batch mode that times many addresses at once, and code samples for using the parser from Python, JavaScript, Rust, Go, Java, C++ and C.">
+<meta name="claude:search" content="An interactive playground for a small multilingual address parser that runs in the browser with WebAssembly. Type or pick an address and it is marked up like a sorted envelope, with each part (house number, street, unit, city, region, postcode, country) highlighted and labelled. Also shows per-token model confidence, a batch mode that times many addresses at once, and code samples for using the parser from Python, JavaScript, Rust, Go, Java, C++ and C, including drop-in replacements for libpostal's parser bindings.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800&family=Courier+Prime:wght@400;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -155,8 +155,8 @@ footer a{color:var(--air)}
  <div class="wrap">
   <h2>Use it in your code</h2>
   <p class="note">One model file, the same Rust core everywhere: a C interface with thin wrappers for each language, and this WebAssembly build for JavaScript. Every library returns the components in input order with offsets into your string.</p>
-  <div class="links"><a class="b p" href="model.bin" download>Download model.bin (18.3 MB)</a><a class="b" href="https://github.com/openaddresses/extracter">Source on GitHub</a><a class="b" href="https://github.com/openaddresses/extracter/tree/main/bindings">Library docs</a></div>
-  <div class="tabs" role="tablist" aria-label="Language"><button class="tab" type="button" role="tab" id="tab-0" aria-selected="true" aria-controls="code-0">Python</button><button class="tab" type="button" role="tab" id="tab-1" aria-selected="false" aria-controls="code-1">JavaScript</button><button class="tab" type="button" role="tab" id="tab-2" aria-selected="false" aria-controls="code-2">Rust</button><button class="tab" type="button" role="tab" id="tab-3" aria-selected="false" aria-controls="code-3">Go</button><button class="tab" type="button" role="tab" id="tab-4" aria-selected="false" aria-controls="code-4">Java</button><button class="tab" type="button" role="tab" id="tab-5" aria-selected="false" aria-controls="code-5">C++</button><button class="tab" type="button" role="tab" id="tab-6" aria-selected="false" aria-controls="code-6">C</button></div>
+  <div class="links"><a class="b p" href="model.bin" download>Download model.bin (18.3 MB)</a><a class="b" href="https://github.com/openaddresses/extracter">Source on GitHub</a><a class="b" href="https://github.com/openaddresses/extracter/tree/main/bindings">Library docs</a><a class="b" href="https://github.com/openaddresses/extracter/releases">Prebuilt libraries</a></div>
+  <div class="tabs" role="tablist" aria-label="Language"><button class="tab" type="button" role="tab" id="tab-0" aria-selected="true" aria-controls="code-0">Python</button><button class="tab" type="button" role="tab" id="tab-1" aria-selected="false" aria-controls="code-1">JavaScript</button><button class="tab" type="button" role="tab" id="tab-2" aria-selected="false" aria-controls="code-2">Rust</button><button class="tab" type="button" role="tab" id="tab-3" aria-selected="false" aria-controls="code-3">Go</button><button class="tab" type="button" role="tab" id="tab-4" aria-selected="false" aria-controls="code-4">Java</button><button class="tab" type="button" role="tab" id="tab-5" aria-selected="false" aria-controls="code-5">C++</button><button class="tab" type="button" role="tab" id="tab-6" aria-selected="false" aria-controls="code-6">C</button><button class="tab" type="button" role="tab" id="tab-7" aria-selected="false" aria-controls="code-7">From libpostal</button></div>
   <div class="codebox"><pre class="code" id="code-0" role="tabpanel" aria-labelledby="tab-0"><code># from a clone of https://github.com/openaddresses/extracter
 #   pip install maturin &amp;&amp; maturin develop --release -m rust/Cargo.toml
 from addressparser_native import Parser
@@ -223,7 +223,29 @@ for (size_t i = 0; i &lt; ap_result_len(r); i++) {
     printf(&quot;%s = %s\n&quot;, c.label, c.value);
 }
 ap_result_free(r);
-ap_parser_free(p);</code></pre><button class="b copycode" id="copycode" type="button">Copy</button></div>
+ap_parser_free(p);</code></pre><pre class="code" id="code-7" role="tabpanel" aria-labelledby="tab-7" hidden><code>// Switching from libpostal: each library also has libpostal&#x27;s parser interface.
+// Same (value, label) results: lowercased values, libpostal label names.
+
+# Python (pypostal)
+from addressparser_native.postal.parser import parse_address   # was: from postal.parser import parse_address
+parse_address(&quot;781 Franklin Ave Brooklyn NY 11216&quot;)
+
+// Go (gopostal)
+import &quot;github.com/openaddresses/extracter/bindings/go/postal/parser&quot;   // was: github.com/openvenues/gopostal/parser
+parser.ParseAddress(&quot;781 Franklin Ave Brooklyn NY 11216&quot;)
+
+// Java (jpostal)
+import org.openaddresses.addressparser.postal.AddressParser;   // was: com.mapzen.jpostal.AddressParser
+AddressParser.getInstance().parseAddress(&quot;781 Franklin Ave Brooklyn NY 11216&quot;);
+
+// JavaScript (node-postal)
+const postal = await loadPostal({ model: &quot;model.bin&quot; });   // was: require(&quot;node-postal&quot;)
+postal.parser.parse_address(&quot;781 Franklin Ave Brooklyn NY 11216&quot;);
+
+/* C (libpostal): keep #include &lt;libpostal/libpostal.h&gt; and your code;
+   compile with -I bindings/c and link -laddressparser instead of -lpostal */
+
+# the model is read from $ADDRESSPARSER_MODEL or ~/.local/share/addressparser/model.bin</code></pre><button class="b copycode" id="copycode" type="button">Copy</button></div>
  </div>
 </section>
 

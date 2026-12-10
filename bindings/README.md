@@ -9,6 +9,10 @@ Each returns the components of an address in input order. A component has a labe
 value (the exact input text it covers) and offsets into the input. A loaded parser is safe to
 share between threads.
 
+Prebuilt native libraries (with headers), Python wheels and the JavaScript package are attached
+to each [GitHub release](https://github.com/openaddresses/extracter/releases); the
+`libraries` workflow builds and tests them all on Linux, macOS and Windows.
+
 | Language | Where | How it calls the core |
 |---|---|---|
 | Rust | `rust/` (crate `addressparser`) | directly |
@@ -18,6 +22,33 @@ share between threads.
 | C++ | `bindings/cpp/addressparser.hpp` (header-only) | C interface |
 | Go | `bindings/go` | cgo over the C interface |
 | Java | `bindings/java` (Java 8+) | JNA over the C interface |
+
+## Switching from libpostal
+
+Each library also offers libpostal's parser interface, so existing code can switch with an
+import (or link) change. Results have libpostal's shape: values lowercased with whitespace
+collapsed, and libpostal's label names (`house`, `house_number`, `road`, `unit`, `suburb`,
+`city`, `state`, `postcode`, `country`). Language and country options are accepted and
+ignored, since the model is multilingual. Only the parser is provided, not `expand_address`.
+
+The model is found at `$ADDRESSPARSER_MODEL`, else `model.bin` in `$ADDRESSPARSER_DATA_DIR`,
+else `~/.local/share/addressparser/model.bin` (`%LOCALAPPDATA%\addressparser` on Windows):
+
+```sh
+mkdir -p ~/.local/share/addressparser
+curl -L -o ~/.local/share/addressparser/model.bin https://openaddresses.github.io/extracter/model.bin
+```
+
+| libpostal binding | Before | After |
+|---|---|---|
+| C (libpostal) | `#include <libpostal/libpostal.h>`, `-lpostal` | same include with `-I bindings/c`, link `-laddressparser` |
+| Python (pypostal) | `from postal.parser import parse_address` | `from addressparser_native.postal.parser import parse_address` |
+| Go (gopostal) | `import "github.com/openvenues/gopostal/parser"` | `import "github.com/openaddresses/extracter/bindings/go/postal/parser"` |
+| Java (jpostal) | `import com.mapzen.jpostal.AddressParser;` | `import org.openaddresses.addressparser.postal.AddressParser;` (and `ParsedComponent`, `ParserOptions`) |
+| Node (node-postal) | `const postal = require("node-postal")` | `const postal = await loadPostal({ model })` from `addressparser.mjs` |
+
+`bindings/c/libpostal_example.c` is libpostal's usual parser example, unchanged, and builds
+against either library. Python also has `addressparser_native.download_model()`.
 
 ## Building the native library
 
