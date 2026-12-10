@@ -142,3 +142,122 @@ class Negatives:
         shift = len(before)
         out = before + text + after
         return out[:240], [(a + shift, b + shift, l) for a, b, l in spans if b + shift <= 240]
+
+
+# ---------------------------------------------------------------------------------------
+# Hard negatives: short non-address text that contains numbers and capitalised words, the
+# shape the model otherwise mistakes for an address fragment ("Episode 4 starts at 9").
+
+# nouns that are commonly followed by a number outside addresses (several languages)
+COUNTED = [
+    "Version", "Release", "Build", "Patch", "Update", "Chapter", "Section", "Part", "Page", "Step", "Lesson", "Episode",
+    "Season", "Volume", "Issue", "Round", "Game", "Match", "Week", "Day", "Year", "Quarter", "Q", "Phase",
+    "Item", "Order", "Invoice", "Ticket", "Case", "Bug", "Task", "Error", "Code", "Exam", "Test", "Question", "Table",
+    "Seat", "Row", "Gate", "Platform", "Track", "Bus", "Train", "Flight", "Line", "Route", "Car", "Team", "Player",
+    "Group", "Class", "Grade", "Size", "Model", "Batch", "Shift", "Slide", "Figure", "Fig.", "Note", "Tip",
+    "Server", "Node", "Port", "Channel", "Account", "Slot", "Hole", "Lap", "Stage", "Day", "Kapitel", "Seite",
+    "Teil", "Woche", "Spiel", "Runde", "Klasse", "Gruppe", "Tisch", "Bestellung", "Rechnung", "Fehler",
+    "Chapitre", "Partie", "Semaine", "Commande", "Facture", "Erreur", "Capítulo", "Página",
+    "Semana", "Mesa", "Pedido", "Factura", "Capitolo", "Pagina", "Settimana", "Tavolo",
+    "Hoofdstuk", "Pagina", "Week", "Rozdział", "Strona", "Tydzień", "Глава", "Страница", "Неделя", "Заказ", "Ошибка", "Bölüm", "Sayfa", "Hafta", "Kapitola", "Strana", "Luku", "Sivu", "Viikko", "Kapittel",
+]
+# words that sit around numbers in non-address text
+GLUE = {
+    "en": ["is", "was", "will be", "has", "starts at", "ends at", "at", "on", "until", "by", "for", "left", "late",
+           "closed", "open", "done", "released", "cancelled", "delayed", "unlocked", "completed", "attached", "won",
+           "lost", "in stock", "minutes", "hours", "days", "items", "people", "points", "percent", "off", "only",
+           "please", "today", "tomorrow", "tonight", "now", "again", "per person", "each", "total", "remaining"],
+    "de": ["ist", "war", "wird", "um", "bis", "ab", "am", "für", "Uhr", "Minuten", "Stunden", "Tage", "Stück",
+           "Punkte", "Prozent", "heute", "morgen", "fertig", "abgesagt", "verspätet", "frei", "noch", "nur"],
+    "fr": ["est", "était", "sera", "à", "jusqu'à", "dès", "le", "pour", "minutes", "heures", "jours", "pièces",
+           "points", "pour cent", "aujourd'hui", "demain", "terminé", "annulé", "en retard", "libre", "encore"],
+    "es": ["es", "era", "será", "a las", "hasta", "desde", "el", "para", "minutos", "horas", "días", "unidades",
+           "puntos", "por ciento", "hoy", "mañana", "listo", "cancelado", "retrasado", "libre", "solo"],
+    "it": ["è", "era", "sarà", "alle", "fino a", "dal", "per", "minuti", "ore", "giorni", "pezzi", "punti",
+           "per cento", "oggi", "domani", "pronto", "annullato", "in ritardo", "libero", "solo"],
+    "ru": ["в", "до", "с", "на", "минут", "часов", "дней", "штук", "очков", "процентов", "сегодня", "завтра",
+           "готово", "отменён", "опаздывает", "свободно", "только"],
+}
+DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday", "Montag", "Dienstag",
+        "Freitag", "Samstag", "lundi", "mardi", "vendredi", "samedi", "lunes", "martes", "viernes", "sábado",
+        "lunedì", "venerdì", "понедельник", "пятницу", "January", "March", "June", "October", "December"]
+TITLE_WORDS = ["The", "A", "Long", "Last", "First", "New", "Old", "Winter", "Summer", "Night", "Day", "Return",
+               "Rise", "Fall", "Road", "Home", "House", "Story", "Secret", "Garden", "Light", "Dark", "Great",
+               "Little", "King", "Queen", "War", "Peace", "End", "Beginning", "Lost", "Found", "River", "Fire"]
+
+
+def number_like(rng):
+    """A number as it appears in ordinary (non-address) text."""
+    k = rng.randrange(14)
+    n = rng.choice([rng.randrange(1, 13), rng.randrange(1, 100), rng.randrange(1, 2000)])
+    if k == 0:
+        return f"{n}.{rng.randrange(100):02d}"                                    # price / decimal
+    if k == 1:
+        return f"{rng.randrange(24)}:{rng.choice(['00', '15', '30', '45', f'{rng.randrange(60):02d}'])}"  # time
+    if k == 2:
+        return f"{rng.randrange(1, 13)}{rng.choice(['am', 'pm', ' am', ' pm', 'h', 'h30', 'h12'])}"
+    if k == 3:
+        return ".".join(str(rng.randrange(0, 20)) for _ in range(rng.randrange(2, 4)))   # version
+    if k == 4:
+        return f"{rng.randrange(10)}-{rng.randrange(10)}"                           # score / range
+    if k == 5:
+        return f"{n}{rng.choice(['st', 'nd', 'rd', 'th', '.', 'º', 'e'])}"          # ordinal
+    if k == 6:
+        return f"{n}{rng.choice(['%', ' %', 'x', ' kg', ' km', ' min', 'GB', ' MB', '€', ' €', '$', ' USD'])}"
+    if k == 7:
+        return rng.choice(["$", "€", "£", "#", "No. ", "v", "V", "x"]) + str(n)
+    if k == 8:
+        return f"{n}/{rng.randrange(1, 100)}"
+    if k == 9:
+        return "".join(rng.choice("ABCDEFGHJKLMNPRSTUVWXYZ0123456789") for _ in range(rng.randrange(4, 14)))
+    if k == 10:
+        return f"{n},{rng.randrange(1000):03d}" if rng.random() < .5 else f"{n} {rng.randrange(1000):03d}"
+    return str(n)
+
+
+def _cap(w):
+    return w[:1].upper() + w[1:]
+
+
+def hard_negative(rng, sentences=()):
+    """One piece of short non-address text with numbers and/or capitalised words."""
+    k = rng.random()
+    if sentences and k < 0.4:
+        # an everyday sentence with a number inserted or substituted
+        words = rng.choice(sentences).split()[:12]
+        if len(words) > 1 and rng.random() < 0.5:
+            words[rng.randrange(len(words))] = number_like(rng)
+        else:
+            words.insert(rng.randrange(len(words) + 1), number_like(rng))
+        if rng.random() < 0.25:
+            words.insert(rng.randrange(len(words) + 1), number_like(rng))
+        if rng.random() < 0.2:
+            words = [_cap(w) for w in words]
+        return " ".join(words)
+    if k < 0.75:
+        # noun + number + a few words: "Episode 4 starts at 9", "Runde 2 ab Samstag"
+        lang = rng.choice(list(GLUE))
+        parts = [rng.choice(COUNTED), number_like(rng) if rng.random() < .5 else str(rng.randrange(1, 300))]
+        for _ in range(rng.randrange(1, 5)):
+            r = rng.random()
+            parts.append(rng.choice(GLUE[lang]) if r < 0.6 else rng.choice(DAYS) if r < 0.75 else number_like(rng))
+        if rng.random() < 0.3:
+            parts = parts[1:] + parts[:1] if rng.random() < .5 else [rng.choice(GLUE[lang])] + parts
+        sep = rng.choice([" ", " ", " ", ": ", ", "])
+        return parts[0] + " " + parts[1] + sep + " ".join(parts[2:])
+    if k < 0.87:
+        # headings: "Chapter 7: The Long Winter", "Season 2 Episode 5"
+        head = f"{rng.choice(COUNTED)} {number_like(rng) if rng.random() < .3 else rng.randrange(1, 40)}"
+        if rng.random() < 0.3:
+            head += f" {rng.choice(COUNTED)} {rng.randrange(1, 40)}"
+        title = " ".join(rng.choice(TITLE_WORDS) for _ in range(rng.randrange(1, 5)))
+        return head + rng.choice([": ", " - ", " – ", ". ", " "]) + title
+    if k < 0.94 and sentences:
+        # a short sentence fragment in title case, no numbers ("I Love Pizza")
+        words = rng.choice(sentences).split()[: rng.randrange(2, 6)]
+        return " ".join(_cap(w) for w in words) if rng.random() < .5 else " ".join(words)
+    # bare number-ish text; never a plain integer, which may be a house number or postcode
+    while True:
+        out = " ".join(number_like(rng) for _ in range(rng.randrange(1, 4)))
+        if not out.replace(" ", "").isdigit():
+            return out

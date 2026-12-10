@@ -11,7 +11,44 @@ and [All the Places](https://alltheplaces.xyz) data.
 Labels: `name`, `house_number`, `street`, `unit`, `district`, `city`, `region`, `postcode`, `country`.
 
 The goal is to match or beat [libpostal](https://github.com/openvenues/libpostal) on accuracy
-while being far smaller (libpostal's parser model alone is 1.7 GB) and faster.
+while being far smaller (libpostal's parser model alone is 1.7 GB) and faster. The model is
+an 18 MB file and parses an address in about 50–60 µs on one CPU core.
+
+It also tells you whether text is an address at all: words that aren't part of an address
+(greetings, phone numbers, opening hours, URLs) are left out of the result, and an **address
+score** gives the probability that a string contains an address.
+
+```
+"Visit us at 12 Main St, Springfield! Open 9-5"
+  -> house_number=12, street=Main St, city=Springfield        address score 1.00
+"hello, how are you doing today?"
+  -> (nothing)                                                 address score 0.00
+```
+
+Try it in the browser at <https://openaddresses.github.io/extracter/>, or download the model:
+
+```sh
+mkdir -p ~/.local/share/addressparser
+curl -L -o ~/.local/share/addressparser/model.bin https://openaddresses.github.io/extracter/model.bin
+```
+
+## Results
+
+Exact-match rate (every component right), native runtime:
+
+| | tok-v3 | tok-v4 (published) | tok-v5 (hard negatives) |
+|---|---|---|---|
+| Gold set (60 hand-labeled messy addresses) | 0.783 | **0.867** | 0.850 |
+| Real ATP `addr:full` strings, held-out spiders | 0.803 | **0.909** | 0.894 |
+| Held-out synthetic test, 76 countries | 0.784 | **0.888** | 0.875 |
+| Address score: held-out non-address text flagged at 0.5 | n/a | 0.4% | 0.4% |
+| Address score: hand-written tricky non-addresses flagged (set 2) | n/a | 25 / 30 | **2 / 30** |
+| Address score: hand-written addresses and fragments missed (set 2) | n/a | 0 / 15 | 0 / 15 |
+
+tok-v4 is the model served at the link below. tok-v5 is the same model fine-tuned on hard
+negatives. It is far better at rejecting short text with numbers ("Bus 42 is running 10 minutes
+late", "Error 404: page not found"), and gives up about 1.5 points of parsing accuracy.
+
 
 ## How it works
 
@@ -19,23 +56,37 @@ while being far smaller (libpostal's parser model alone is 1.7 GB) and faster.
    (`collection-global-processed.parquet`, ~660M addresses with backfilled region/district),
    assigns each point a country with a rasterized Natural Earth grid lookup, and draws a
    country-balanced sample (~24M rows, 73 countries).
-2. **Extract All the Places.** `training/extract_atp.py` pulls structured addresses and venue
+2. **Sample OpenStreetMap.** `training/fetch_osm.sh` streams Geofabrik extracts through
+   osmium, keeping only address objects and place nodes, and `training/extract_osm.py` samples
+   up to 400k addresses per country for 18 countries OA covers thinly (TR, IN, ID, VN, MY, PH,
+   CN, HU, IE, BG, ...), filling missing cities from the nearest OSM place.
+3. **Extract All the Places.** `training/extract_atp.py` pulls structured addresses and venue
    names from an ATP run. Countries OA lacks (GB, IN, TR, ...) come from here, and real
    `addr:full` strings aligned to their structured fields become a real-world eval set.
-3. **Render labeled strings.** `training/render.py` formats records with per-country templates
+4. **Collect non-address text.** `training/extract_negatives.py` takes the phone numbers,
+   opening hours, websites and emails that ATP scrapes alongside addresses, plus everyday
+   sentences in 36 languages from [Tatoeba](https://tatoeba.org); `training/negatives.py` adds
+   synthetic junk (prices, order numbers, dates, random strings) and *hard negatives*: short
+   text with numbers and capitalised words ("Episode 4 starts at 9") that otherwise looks like
+   an address fragment.
+5. **Render labeled strings.** `training/render.py` formats records with per-country templates
    (OpenCage address-formatting, plus big-to-small orderings for CJK scripts) and augments them:
    street-type abbreviations from libpostal's dictionaries, region names/codes, casing, dropped
    components, synthetic units, venue names, typos, missing commas, CJK without spaces.
    `training/build_dataset.py` writes shuffled parquet shards, holding out whole places
-   (by country + city) for testing.
-4. **Train.**
+   (by country + city) for testing. About 6% of training rows are pure non-address text and
+   8% are addresses wrapped in it, all tagged "outside"; negatives are split by hash so test
+   negatives never appear in training.
+6. **Train.**
    - `training/train_tok.py` trains the shipping model: a token-level tagger whose token
      embeddings are sums of hashed features (token, character 2-4-grams, shape, neighbouring
      tokens and bigrams) followed by a few dilated convolutions. ~120k dense parameters plus a
-     hashed embedding table (int8 on disk).
+     hashed embedding table (int8 on disk). A small head over the pooled token states gives the
+     address score; `--hard-frac`/`--hard-embed-frac` mix freshly generated hard negatives into
+     each batch, and `--init` fine-tunes from an earlier checkpoint.
    - `training/train.py` trains a larger character-level BiLSTM/Transformer used as an accuracy
      reference.
-5. **Run natively.** `rust/` is a dependency-light Rust runtime (with Python bindings) for the
+7. **Run natively.** `rust/` is a dependency-light Rust runtime (with Python bindings) for the
    token tagger. `training/export_native.py` writes its `model.bin`;
    `training/check_parity.py` checks it matches the PyTorch model exactly.
 
@@ -51,7 +102,13 @@ import addressparser_native
 p = addressparser_native.Parser("model.bin")
 p.parse("Saarbrückener Str. 230, 38116 Braunschweig")
 # [('street', 'Saarbrückener Str.'), ('house_number', '230'), ('postcode', '38116'), ('city', 'Braunschweig')]
+p.address_score("Saarbrückener Str. 230, 38116 Braunschweig")   # 1.0
+p.address_score("Bitte rufen Sie mich zurück")                    # ~0.03
 ```
+
+Coming from libpostal? Each library also offers libpostal's parser interface (`parse_address`
+with lowercased values and libpostal's label names), so switching is an import or link change:
+see [Switching from libpostal](bindings/README.md#switching-from-libpostal).
 
 ## Reproducing
 
@@ -64,18 +121,25 @@ git clone --depth 1 --filter=blob:none --sparse https://github.com/openvenues/li
   && git -C vendor/libpostal sparse-checkout set resources/dictionaries
 
 uv run python training/sample_global.py
+training/fetch_osm.sh                                  # needs `brew install osmium-tool`
+uv run python training/extract_osm.py
 uv run python training/extract_atp.py data/atp/output.zip
-uv run python training/build_dataset.py
-uv run python training/train_tok.py --run tok
-uv run python training/export_native.py checkpoints/tok
-uv run python training/check_parity.py checkpoints/tok
+uv run python training/extract_negatives.py data/atp/output.zip
+uv run python training/build_dataset.py --out data/dataset-v4
+export ADDRESSPARSER_DATA=data/dataset-v4
+uv run python training/train_tok.py --run tok-v4 --steps 30000
+uv run python training/train_tok.py --run tok-v5 --init checkpoints/tok-v4/model.pt --steps 10000 \
+  --lr 1e-3 --warmup 300 --hard-frac 0.06 --hard-embed-frac 0.04
+uv run python training/export_native.py checkpoints/tok-v5
+uv run python training/check_parity.py checkpoints/tok-v5
 ```
 
 ## Evaluating
 
 ```sh
-uv run --group bench python training/evaluate.py checkpoints/tok --engine native
+uv run --group bench python training/evaluate.py checkpoints/tok-v5 --engine native
 uv run --group bench python training/evaluate.py --engine libpostal   # needs `brew install libpostal`
+uv run python training/eval_score.py checkpoints/tok-v5/model.bin --data data/dataset-v4
 ```
 
 Three test sets:
@@ -85,6 +149,17 @@ Three test sets:
 - real `addr:full` strings from held-out ATP spiders
 
 Matching ignores case, spacing and punctuation, because libpostal normalizes its output.
+
+`training/eval_score.py` checks the address score: precision and recall at several thresholds
+on a held-out set of addresses, addresses inside other text, and non-address text, plus two
+hand-written sets of tricky inputs. The second set was written before the hard-negative
+generator and never used to design it, so it is the honest check on unfamiliar text.
+
+## Data and licences
+
+Training data: [OpenAddresses](https://openaddresses.io) (per-source licences),
+[All the Places](https://alltheplaces.xyz) (CC0), © [OpenStreetMap](https://www.openstreetmap.org/copyright)
+contributors (ODbL), and [Tatoeba](https://tatoeba.org) sentences (CC BY 2.0 FR).
 
 ## Libraries
 

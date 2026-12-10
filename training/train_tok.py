@@ -62,7 +62,8 @@ def collate(examples, table_size):
 
 
 class Shards(IterableDataset):
-    def __init__(self, split, table_size, batch, seed, real_weight=0.0):
+    def __init__(self, split, table_size, batch, seed, real_weight=0.0, hard_frac=0.0, hard_embed_frac=0.0):
+        self.hard_frac, self.hard_embed_frac = hard_frac, hard_embed_frac
         self.files = sorted(glob.glob(os.path.join(os.environ.get("ADDRESSPARSER_DATA", DATA), split, "*.parquet")))
         self.real = load_split("atp_real_train") if real_weight else None
         self.real_weight = real_weight
@@ -73,6 +74,10 @@ class Shards(IterableDataset):
         wid, nw = (info.id, info.num_workers) if info else (0, 1)
         rng = random.Random(self.seed * 1000 + wid)
         files = self.files[wid::nw] or self.files
+        sentences = ()
+        if self.hard_frac or self.hard_embed_frac:
+            from negatives import SEPARATORS, hard_negative, load_pools
+            sentences = load_pools()["train"].get("sentence", [])
         while True:
             rng.shuffle(files)
             for f in files:
@@ -85,7 +90,25 @@ class Shards(IterableDataset):
                         idx = rng.sample(range(len(self.real["text"])), self.batch)
                         ex = [encode(self.real["text"][i], self.real["tags"][i], self.table_size) for i in idx]
                     else:
-                        ex = [encode(texts[i], tags[i], self.table_size) for i in order[s: s + self.batch]]
+                        idx = order[s: s + self.batch]
+                        pairs = [(texts[i], tags[i]) for i in idx]
+                        if self.hard_frac or self.hard_embed_frac:
+                            out = []
+                            for t, g in pairs:
+                                r = rng.random()
+                                if r < self.hard_frac:           # replace with a hard negative
+                                    t = hard_negative(rng, sentences)
+                                    g = "." * len(t)
+                                elif r < self.hard_frac + self.hard_embed_frac and any(c != "." for c in g):
+                                    h = hard_negative(rng, sentences)  # address followed or preceded by one
+                                    sep = rng.choice(SEPARATORS)
+                                    if rng.random() < 0.7:
+                                        t, g = t + sep + h, g + "." * (len(sep) + len(h))
+                                    else:
+                                        t, g = h + sep + t, "." * (len(h) + len(sep)) + g
+                                out.append((t, g))
+                            pairs = out
+                        ex = [encode(t, g, self.table_size) for t, g in pairs]
                     yield collate(ex, self.table_size)
 
 
@@ -125,7 +148,24 @@ def evaluate_score(model, rows, table_size, device):
     rank_sum = sum(i + 1 for i, (_, l) in enumerate(order) if l)
     auc = (rank_sum - len(pos) * (len(pos) + 1) / 2) / max(1, len(pos) * len(neg))
     acc = sum((s > 0.5) == l for s, l in zip(scores, labels)) / max(1, len(labels))
-    return dict(score_auc=round(auc, 4), score_acc=round(acc, 4), score_exact=round(exact / max(1, len(labels)), 4))
+    out = dict(score_auc=round(auc, 4), score_acc=round(acc, 4), score_exact=round(exact / max(1, len(labels)), 4))
+    # generated hard negatives (fixed seed, test-split sentences): share flagged as addresses
+    from negatives import hard_negative, load_pools
+    global _HARD
+    if "_HARD" not in globals():
+        rng, sents = random.Random(12345), load_pools()["test"].get("sentence", [])
+        _HARD = [hard_negative(rng, sents) for _ in range(2000)]
+    model.eval()
+    flagged = 0
+    with torch.no_grad():
+        for s in range(0, len(_HARD), 500):
+            ex = [encode(t, "." * len(t), table_size) for t in _HARD[s: s + 500]]
+            feats, mask, _ = collate(ex, table_size)
+            _, sc = model(feats.to(device), mask.to(device), with_score=True)
+            flagged += (sc > 0).sum().item()
+    model.train()
+    out["hard_flagged"] = round(flagged / len(_HARD), 4)
+    return out
 
 
 def main():
@@ -142,6 +182,10 @@ def main():
     ap.add_argument("--workers", type=int, default=8)
     ap.add_argument("--real-weight", type=float, default=0.03)
     ap.add_argument("--eval-every", type=int, default=5000)
+    ap.add_argument("--init", help="start from this checkpoint's weights (fine-tuning)")
+    ap.add_argument("--warmup", type=int, default=1000)
+    ap.add_argument("--hard-frac", type=float, default=0.0, help="share of training rows replaced by hard negatives")
+    ap.add_argument("--hard-embed-frac", type=float, default=0.0, help="share of rows with a hard negative attached")
     ap.add_argument("--score-weight", type=float, default=0.5, help="weight of the address-score loss (0: no score head)")
     ap.add_argument("--device", default="mps" if torch.backends.mps.is_available() else "cpu")
     args = ap.parse_args()
@@ -157,15 +201,19 @@ def main():
 
     model = TokenTagger(table, dim=args.dim, conv=args.conv, layers=args.layers, lstm=args.lstm,
                         score=with_score).to(args.device)
+    if args.init:
+        state = torch.load(args.init, map_location="cpu")["state_dict"]
+        missing, unexpected = model.load_state_dict(state, strict=False)
+        print(f"initialised from {args.init} (missing {missing}, unexpected {unexpected})", flush=True)
     n_emb = model.emb.weight.numel()
     n_all = sum(p.numel() for p in model.parameters())
     print(f"params {n_all:,} (embeddings {n_emb:,}, rest {n_all - n_emb:,})", flush=True)
     opt = torch.optim.AdamW(model.parameters(), lr=args.lr, weight_decay=0.0)
-    warm = 1000
+    warm = args.warmup
     sched = torch.optim.lr_scheduler.LambdaLR(
         opt, lambda s: min(1, (s + 1) / warm) * 0.5 * (1 + math.cos(math.pi * min(1, s / args.steps))))
     loss_fn = nn.CrossEntropyLoss(ignore_index=-100)
-    loader = DataLoader(Shards("train", table, args.batch, 1, args.real_weight), batch_size=None,
+    loader = DataLoader(Shards("train", table, args.batch, 1, args.real_weight, args.hard_frac, args.hard_embed_frac), batch_size=None,
                         num_workers=args.workers, prefetch_factor=4, persistent_workers=True)
     log = open(os.path.join(out, "log.jsonl"), "a")
     best, running, t0 = -1, 0.0, time.time()
