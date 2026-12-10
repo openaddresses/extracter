@@ -90,9 +90,10 @@ class TokenTagger(nn.Module):
     Padded token positions are zeroed before every convolution so batched and
     unbatched inference give identical results."""
 
-    def __init__(self, table_size, dim=64, conv=96, layers=4, lstm=0, dropout=0.1):
+    def __init__(self, table_size, dim=64, conv=96, layers=4, lstm=0, dropout=0.1, score=False):
         super().__init__()
-        self.config = dict(table_size=table_size, dim=dim, conv=conv, layers=layers, lstm=lstm, dropout=dropout)
+        self.config = dict(table_size=table_size, dim=dim, conv=conv, layers=layers, lstm=lstm, dropout=dropout,
+                           score=score)
         self.table_size = table_size
         self.emb = nn.Embedding(table_size + 1, dim, padding_idx=table_size)
         self.norm0 = nn.LayerNorm(dim)
@@ -102,9 +103,12 @@ class TokenTagger(nn.Module):
         self.norms = nn.ModuleList([nn.LayerNorm(conv) for _ in dil])
         self.lstm = nn.LSTM(conv, lstm, batch_first=True, bidirectional=True) if lstm else None
         self.drop = nn.Dropout(dropout)
-        self.out = nn.Linear(2 * lstm if lstm else conv, NUM_TAGS)
+        width = 2 * lstm if lstm else conv
+        self.out = nn.Linear(width, NUM_TAGS)
+        # string-level "contains an address" logit from mean- and max-pooled token states
+        self.score_head = nn.Linear(2 * width, 1) if score else None
 
-    def forward(self, feats, mask):
+    def forward(self, feats, mask, with_score=False):
         m = mask.unsqueeze(-1).to(torch.float32)
         x = self.emb(feats).sum(2)
         x = self.proj(torch.relu(self.norm0(x))) * m
@@ -113,4 +117,10 @@ class TokenTagger(nn.Module):
             x = norm(x + self.drop(y)) * m
         if self.lstm is not None:
             x, _ = self.lstm(x)
-        return self.out(self.drop(x))
+        logits = self.out(self.drop(x))
+        if not with_score:
+            return logits
+        mf = mask.unsqueeze(-1).to(x.dtype)
+        mean = (x * mf).sum(1) / mf.sum(1).clamp(min=1)
+        mx = x.masked_fill(~mask.unsqueeze(-1), -1e4).max(1).values
+        return logits, self.score_head(torch.cat([mean, mx], -1)).squeeze(-1)

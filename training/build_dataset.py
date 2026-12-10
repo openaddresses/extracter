@@ -31,7 +31,12 @@ sys.path.insert(0, os.path.dirname(__file__))
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
 
 from addressparser.labels import LABEL_ID  # noqa: E402
+from negatives import Negatives, load_pools  # noqa: E402
 from render import Renderer, clean_value  # noqa: E402
+
+P_PURE_NEGATIVE = 0.06   # extra all-outside example per rendered training row
+P_EMBED = 0.08           # chance a training address is wrapped in non-address text
+P_SCORE_TEST = 0.05      # chance a test address also feeds the score_test split
 
 DATA = os.path.join(os.path.dirname(__file__), "..", "data")
 FIELDS = ("number", "street", "unit", "city", "district", "region", "postcode")
@@ -168,8 +173,10 @@ def atp_examples(rows, renderer, rng, oa_countries, per_spider_real=300, extra_p
 _worker = {}
 
 
-def _init(names, seed):
+def _init(names, seed, pools):
     _worker["r"] = Renderer(names_by_country=names, seed=seed + os.getpid())
+    _worker["neg"] = Negatives(pools, "train", seed=seed + os.getpid())
+    _worker["neg_test"] = Negatives(pools, "test", seed=seed + 7 * os.getpid())
 
 
 def render_batch(batch):
@@ -186,8 +193,27 @@ def render_batch(batch):
         if "district" in backfill and cc in ("US", "CA") and r.rng.random() < 0.95:
             rec["district"] = ""
         res = r.render(rec)
-        if res:
-            out.append((split, res[0], tags_for(*res), cc, row.get("source", "oa")))
+        if not res:
+            continue
+        src = row.get("source", "oa")
+        rng = r.rng
+        if split == "train":
+            if rng.random() < P_EMBED:
+                res = _worker["neg"].embed(*res)
+                src += "+context"
+            out.append((split, res[0], tags_for(*res), cc, src))
+            if rng.random() < P_PURE_NEGATIVE:
+                t = _worker["neg"].pure()
+                out.append(("train", t, "." * len(t), cc, "negative"))
+        else:
+            out.append((split, res[0], tags_for(*res), cc, src))
+            if rng.random() < P_SCORE_TEST:
+                neg = _worker["neg_test"]
+                out.append(("score_test", res[0], tags_for(*res), cc, src))
+                et, es = neg.embed(*res)
+                out.append(("score_test", et, tags_for(et, es), cc, src + "+context"))
+                t = neg.pure()
+                out.append(("score_test", t, "." * len(t), cc, "negative"))
     return out
 
 
@@ -247,7 +273,7 @@ def main():
 
     names, atp_rows = load_atp(args.atp)
     print(f"ATP: {len(atp_rows):,} rows, names for {len(names)} countries", flush=True)
-    shard_counts = {"train": 48, "test": 4, "atp_real_train": 1, "atp_real_test": 1}
+    shard_counts = {"train": 48, "test": 4, "atp_real_train": 1, "atp_real_test": 1, "score_test": 1}
     writers = {s: ShardWriter(args.out, s, n, args.seed) for s, n in shard_counts.items()}
 
     rng = random.Random(args.seed)
@@ -274,7 +300,9 @@ def main():
                         r["source"] = source
                     yield rows
 
-    with mp.Pool(args.workers, initializer=_init, initargs=(names, args.seed)) as pool:
+    pools = load_pools()
+    print("negative pools:", {sp: {k: len(v) for k, v in d.items()} for sp, d in pools.items()}, flush=True)
+    with mp.Pool(args.workers, initializer=_init, initargs=(names, args.seed, pools)) as pool:
         for i, out in enumerate(pool.imap_unordered(render_batch, batches(), chunksize=2)):
             for split, text, tags, cc, src in out:
                 writers[split].add(text, tags, cc, src)

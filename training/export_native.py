@@ -58,6 +58,8 @@ def main():
         tensors[f"conv{i}.b"] = sd[f"convs.{i}.bias"]
         tensors[f"norm{i}.w"], tensors[f"norm{i}.b"] = sd[f"norms.{i}.weight"], sd[f"norms.{i}.bias"]
     tensors["out.w"], tensors["out.b"] = np.ascontiguousarray(sd["out.weight"].T), sd["out.bias"]  # [conv, tags]
+    if "score_head.weight" in sd:  # [1, 2*conv] -> [2*conv]
+        tensors["score.w"], tensors["score.b"] = sd["score_head.weight"].reshape(-1), sd["score_head.bias"].reshape(1)
 
     header = {
         "config": {

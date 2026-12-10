@@ -104,6 +104,30 @@ def evaluate(model, rows, table_size, device):
     return exact / max(n, 1)
 
 
+@torch.no_grad()
+def evaluate_score(model, rows, table_size, device):
+    """Address score on score_test: AUC, accuracy at 0.5, and exact tagging (incl. outside tokens)."""
+    model.eval()
+    scores, labels, exact = [], [], 0
+    for s in range(0, len(rows["text"]), 512):
+        ex = [encode(t, g, table_size) for t, g in zip(rows["text"][s: s + 512], rows["tags"][s: s + 512])]
+        feats, mask, y = collate(ex, table_size)
+        logits, sc = model(feats.to(device), mask.to(device), with_score=True)
+        pred = logits.argmax(-1).cpu()
+        exact += ((pred == y) | (y == -100)).all(1).sum().item()
+        scores += torch.sigmoid(sc.float()).cpu().tolist()
+        labels += (y > 0).any(1).tolist()
+    model.train()
+    pos = [s for s, l in zip(scores, labels) if l]
+    neg = [s for s, l in zip(scores, labels) if not l]
+    # AUC by ranking (fine at these sizes)
+    order = sorted([(s, 1) for s in pos] + [(s, 0) for s in neg])
+    rank_sum = sum(i + 1 for i, (_, l) in enumerate(order) if l)
+    auc = (rank_sum - len(pos) * (len(pos) + 1) / 2) / max(1, len(pos) * len(neg))
+    acc = sum((s > 0.5) == l for s, l in zip(scores, labels)) / max(1, len(labels))
+    return dict(score_auc=round(auc, 4), score_acc=round(acc, 4), score_exact=round(exact / max(1, len(labels)), 4))
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--run", default="tok-v1")
@@ -118,6 +142,7 @@ def main():
     ap.add_argument("--workers", type=int, default=8)
     ap.add_argument("--real-weight", type=float, default=0.03)
     ap.add_argument("--eval-every", type=int, default=5000)
+    ap.add_argument("--score-weight", type=float, default=0.5, help="weight of the address-score loss (0: no score head)")
     ap.add_argument("--device", default="mps" if torch.backends.mps.is_available() else "cpu")
     args = ap.parse_args()
 
@@ -127,8 +152,11 @@ def main():
     torch.manual_seed(1)
     test = load_stratified("test", 300)
     real_test = load_split("atp_real_test")
+    with_score = args.score_weight > 0
+    score_test = load_split("score_test", 6000) if with_score else None
 
-    model = TokenTagger(table, dim=args.dim, conv=args.conv, layers=args.layers, lstm=args.lstm).to(args.device)
+    model = TokenTagger(table, dim=args.dim, conv=args.conv, layers=args.layers, lstm=args.lstm,
+                        score=with_score).to(args.device)
     n_emb = model.emb.weight.numel()
     n_all = sum(p.numel() for p in model.parameters())
     print(f"params {n_all:,} (embeddings {n_emb:,}, rest {n_all - n_emb:,})", flush=True)
@@ -142,8 +170,15 @@ def main():
     log = open(os.path.join(out, "log.jsonl"), "a")
     best, running, t0 = -1, 0.0, time.time()
     for step, (feats, mask, y) in enumerate(loader, start=1):
-        logits = model(feats.to(args.device), mask.to(args.device))
-        loss = loss_fn(logits.reshape(-1, logits.shape[-1]), y.to(args.device).reshape(-1))
+        y = y.to(args.device)
+        if with_score:
+            logits, sc = model(feats.to(args.device), mask.to(args.device), with_score=True)
+            target = (y > 0).any(1).float()  # contains an address: any token has a label
+            loss = loss_fn(logits.reshape(-1, logits.shape[-1]), y.reshape(-1)) + \
+                args.score_weight * nn.functional.binary_cross_entropy_with_logits(sc, target)
+        else:
+            logits = model(feats.to(args.device), mask.to(args.device))
+            loss = loss_fn(logits.reshape(-1, logits.shape[-1]), y.reshape(-1))
         opt.zero_grad(set_to_none=True)
         loss.backward()
         nn.utils.clip_grad_norm_(model.parameters(), 1.0)
@@ -155,6 +190,8 @@ def main():
         if step % args.eval_every == 0 or step == args.steps:
             rec = dict(step=step, loss=running, test_exact=evaluate(model, test, table, args.device),
                        real_exact=evaluate(model, real_test, table, args.device))
+            if with_score:
+                rec.update(evaluate_score(model, score_test, table, args.device))
             print(json.dumps(rec), flush=True)
             log.write(json.dumps(rec) + "\n")
             log.flush()
