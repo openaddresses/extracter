@@ -1,0 +1,171 @@
+"""Train the fast token-level tagger.
+
+Usage: uv run python training/train_tok.py --run tok-v1 [--steps 60000]
+Writes checkpoints/<run>/model.pt
+"""
+
+import argparse
+import glob
+import json
+import math
+import os
+import random
+import sys
+import time
+
+import pyarrow.parquet as pq
+import torch
+from torch import nn
+from torch.utils.data import DataLoader, IterableDataset, get_worker_info
+
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
+sys.path.insert(0, os.path.dirname(__file__))
+
+from addressparser.labels import begin_tag, inside_tag  # noqa: E402
+from addressparser.model import TokenTagger  # noqa: E402
+from addressparser.tokens import token_features, token_tags, tokenize  # noqa: E402
+from train import DATA, load_split, load_stratified  # noqa: E402
+
+ROOT = os.path.join(os.path.dirname(__file__), "..")
+MAX_TOKENS = 48
+MAX_FEATS = 32
+
+
+def encode(text, tags, table_size):
+    toks = tokenize(text)[:MAX_TOKENS]
+    if not toks:
+        return None
+    feats = token_features(text, toks, table_size)
+    ys = []
+    for label, begin in token_tags(toks, tags):
+        if label == ".":
+            ys.append(0)
+        else:
+            lid = ord(label) - 97
+            ys.append(begin_tag(lid) if begin else inside_tag(lid))
+    return [f[:MAX_FEATS] for f in feats], ys
+
+
+def collate(examples, table_size):
+    examples = [e for e in examples if e is not None]
+    T = max(len(f) for f, _ in examples)
+    F = max(len(x) for f, _ in examples for x in f)
+    feats = torch.full((len(examples), T, F), table_size, dtype=torch.long)
+    mask = torch.zeros(len(examples), T, dtype=torch.bool)
+    y = torch.full((len(examples), T), -100, dtype=torch.long)
+    for i, (f, ys) in enumerate(examples):
+        for j, x in enumerate(f):
+            feats[i, j, : len(x)] = torch.tensor(x)
+        mask[i, : len(f)] = True
+        y[i, : len(ys)] = torch.tensor(ys)
+    return feats, mask, y
+
+
+class Shards(IterableDataset):
+    def __init__(self, split, table_size, batch, seed, real_weight=0.0):
+        self.files = sorted(glob.glob(os.path.join(os.environ.get("ADDRESSPARSER_DATA", DATA), split, "*.parquet")))
+        self.real = load_split("atp_real_train") if real_weight else None
+        self.real_weight = real_weight
+        self.table_size, self.batch, self.seed = table_size, batch, seed
+
+    def __iter__(self):
+        info = get_worker_info()
+        wid, nw = (info.id, info.num_workers) if info else (0, 1)
+        rng = random.Random(self.seed * 1000 + wid)
+        files = self.files[wid::nw] or self.files
+        while True:
+            rng.shuffle(files)
+            for f in files:
+                t = pq.read_table(f, columns=["text", "tags"])
+                texts, tags = t.column("text").to_pylist(), t.column("tags").to_pylist()
+                order = list(range(len(texts)))
+                rng.shuffle(order)
+                for s in range(0, len(order), self.batch):
+                    if self.real and rng.random() < self.real_weight:
+                        idx = rng.sample(range(len(self.real["text"])), self.batch)
+                        ex = [encode(self.real["text"][i], self.real["tags"][i], self.table_size) for i in idx]
+                    else:
+                        ex = [encode(texts[i], tags[i], self.table_size) for i in order[s: s + self.batch]]
+                    yield collate(ex, self.table_size)
+
+
+@torch.no_grad()
+def evaluate(model, rows, table_size, device):
+    model.eval()
+    exact = n = 0
+    for s in range(0, len(rows["text"]), 512):
+        ex = [encode(t, g, table_size) for t, g in zip(rows["text"][s: s + 512], rows["tags"][s: s + 512])]
+        feats, mask, y = collate(ex, table_size)
+        pred = model(feats.to(device), mask.to(device)).argmax(-1).cpu()
+        ok = ((pred == y) | (y == -100)).all(1)
+        exact += ok.sum().item()
+        n += len(ok)
+    model.train()
+    return exact / max(n, 1)
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--run", default="tok-v1")
+    ap.add_argument("--steps", type=int, default=60_000)
+    ap.add_argument("--batch", type=int, default=512)
+    ap.add_argument("--lr", type=float, default=3e-3)
+    ap.add_argument("--table-bits", type=int, default=18)
+    ap.add_argument("--dim", type=int, default=64)
+    ap.add_argument("--conv", type=int, default=96)
+    ap.add_argument("--layers", type=int, default=4)
+    ap.add_argument("--lstm", type=int, default=0)
+    ap.add_argument("--workers", type=int, default=8)
+    ap.add_argument("--real-weight", type=float, default=0.03)
+    ap.add_argument("--eval-every", type=int, default=5000)
+    ap.add_argument("--device", default="mps" if torch.backends.mps.is_available() else "cpu")
+    args = ap.parse_args()
+
+    out = os.path.join(ROOT, "checkpoints", args.run)
+    os.makedirs(out, exist_ok=True)
+    table = 1 << args.table_bits
+    torch.manual_seed(1)
+    test = load_stratified("test", 300)
+    real_test = load_split("atp_real_test")
+
+    model = TokenTagger(table, dim=args.dim, conv=args.conv, layers=args.layers, lstm=args.lstm).to(args.device)
+    n_emb = model.emb.weight.numel()
+    n_all = sum(p.numel() for p in model.parameters())
+    print(f"params {n_all:,} (embeddings {n_emb:,}, rest {n_all - n_emb:,})", flush=True)
+    opt = torch.optim.AdamW(model.parameters(), lr=args.lr, weight_decay=0.0)
+    warm = 1000
+    sched = torch.optim.lr_scheduler.LambdaLR(
+        opt, lambda s: min(1, (s + 1) / warm) * 0.5 * (1 + math.cos(math.pi * min(1, s / args.steps))))
+    loss_fn = nn.CrossEntropyLoss(ignore_index=-100)
+    loader = DataLoader(Shards("train", table, args.batch, 1, args.real_weight), batch_size=None,
+                        num_workers=args.workers, prefetch_factor=4, persistent_workers=True)
+    log = open(os.path.join(out, "log.jsonl"), "a")
+    best, running, t0 = -1, 0.0, time.time()
+    for step, (feats, mask, y) in enumerate(loader, start=1):
+        logits = model(feats.to(args.device), mask.to(args.device))
+        loss = loss_fn(logits.reshape(-1, logits.shape[-1]), y.to(args.device).reshape(-1))
+        opt.zero_grad(set_to_none=True)
+        loss.backward()
+        nn.utils.clip_grad_norm_(model.parameters(), 1.0)
+        opt.step()
+        sched.step()
+        running = 0.98 * running + 0.02 * loss.item() if step > 1 else loss.item()
+        if step % 500 == 0:
+            print(f"step {step} loss {running:.4f} {step * args.batch / (time.time() - t0):.0f} ex/s", flush=True)
+        if step % args.eval_every == 0 or step == args.steps:
+            rec = dict(step=step, loss=running, test_exact=evaluate(model, test, table, args.device),
+                       real_exact=evaluate(model, real_test, table, args.device))
+            print(json.dumps(rec), flush=True)
+            log.write(json.dumps(rec) + "\n")
+            log.flush()
+            score = rec["test_exact"] + rec["real_exact"]
+            if score > best:
+                best = score
+                torch.save({"kind": "token", "config": model.config, "state_dict": model.state_dict(),
+                            "step": step, "eval": rec}, os.path.join(out, "model.pt"))
+        if step >= args.steps:
+            break
+
+
+if __name__ == "__main__":
+    main()

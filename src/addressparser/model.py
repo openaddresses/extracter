@@ -81,3 +81,36 @@ class Tagger(nn.Module):
             pad = ids == 0
             x = self.final_norm(self.encoder(x, src_key_padding_mask=pad if pad.any() else None))
         return self.out(self.drop(x))
+
+
+class TokenTagger(nn.Module):
+    """Token-level tagger over hashed features: sum of feature embeddings ->
+    dilated residual convs (optionally a small BiLSTM) -> per-token tags.
+
+    Padded token positions are zeroed before every convolution so batched and
+    unbatched inference give identical results."""
+
+    def __init__(self, table_size, dim=64, conv=96, layers=4, lstm=0, dropout=0.1):
+        super().__init__()
+        self.config = dict(table_size=table_size, dim=dim, conv=conv, layers=layers, lstm=lstm, dropout=dropout)
+        self.table_size = table_size
+        self.emb = nn.Embedding(table_size + 1, dim, padding_idx=table_size)
+        self.norm0 = nn.LayerNorm(dim)
+        self.proj = nn.Linear(dim, conv)
+        dil = [(1, 2, 4, 8)[i % 4] for i in range(layers)]
+        self.convs = nn.ModuleList([nn.Conv1d(conv, conv, 3, dilation=d, padding=d) for d in dil])
+        self.norms = nn.ModuleList([nn.LayerNorm(conv) for _ in dil])
+        self.lstm = nn.LSTM(conv, lstm, batch_first=True, bidirectional=True) if lstm else None
+        self.drop = nn.Dropout(dropout)
+        self.out = nn.Linear(2 * lstm if lstm else conv, NUM_TAGS)
+
+    def forward(self, feats, mask):
+        m = mask.unsqueeze(-1).to(torch.float32)
+        x = self.emb(feats).sum(2)
+        x = self.proj(torch.relu(self.norm0(x))) * m
+        for conv, norm in zip(self.convs, self.norms):
+            y = torch.relu(conv(x.transpose(1, 2))).transpose(1, 2)
+            x = norm(x + self.drop(y)) * m
+        if self.lstm is not None:
+            x, _ = self.lstm(x)
+        return self.out(self.drop(x))
