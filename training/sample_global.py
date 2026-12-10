@@ -117,6 +117,18 @@ def sample_rg(job):
     return t.append_column("country_idx", pa.array(cc[keep]))
 
 
+def oa_source_countries():
+    """Countries OpenAddresses has address sources for. Points that land elsewhere
+    come from sources with bad coordinates (e.g. projected data read as lon/lat)."""
+    import requests
+    try:
+        data = requests.get("https://batch.openaddresses.io/api/data", timeout=60).json()
+    except Exception as e:  # noqa: BLE001
+        print(f"could not fetch OA source list ({e}); not filtering countries", flush=True)
+        return None
+    return {d["source"].split("/")[0].upper() for d in data if d.get("layer") == "addresses"}
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--parquet", default=os.path.join(DATA, "global", "global.parquet"))
@@ -147,8 +159,11 @@ def main():
         counts = np.bincount(np.concatenate(per_rg), minlength=len(codes))
         print(f"pass 1 done in {time.time() - t:.0f}s: {counts.sum():,} rows, unassigned {counts[0]:,}", flush=True)
 
+        allowed = oa_source_countries()
         rates = np.zeros(len(codes))
         for i, cc in enumerate(codes):
+            if allowed is not None and cc not in allowed:
+                continue
             if i and counts[i] and cc not in EXCLUDE:
                 rates[i] = min(1.0, TARGETS.get(cc, DEFAULT_TARGET) / counts[i])
         t = time.time()
