@@ -24,6 +24,8 @@ bench = [
 train = [
     "babel>=2.19.0",
     "duckdb>=2.0.1",
+    "scipy>=1.18.1",
+    "shapely>=2.2.0",
     "torch>=2.15.0",
     "tqdm>=4.70.1",
 ]
