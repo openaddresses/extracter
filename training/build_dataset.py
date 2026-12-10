@@ -99,10 +99,39 @@ def align_full(full, fields):
     return full, sorted(spans)
 
 
-def atp_examples(rows, renderer, rng, per_spider_real=300):
+LEADING_NUMBER = re.compile(r"^(\d+[A-Za-z]?(?:[-/]\w{1,4})?)\s+(\D.+)$")
+TRAILING_NUMBER = re.compile(r"^(\D.+?)\s+(\d+[A-Za-z]?(?:[-/]\w{1,4})?)$")
+NUMBER_FIRST = {"US", "CA", "GB", "IE", "AU", "NZ", "ZA", "IN", "FR", "LU", "SG", "MY", "PH", "TH", "IL", "SA", "AE"}
+
+
+def normalize_atp(r):
+    """ATP spiders often put the whole street address into addr:street (or only
+    fill addr:street_address). Split out the house number so labels match what
+    the string actually says. Returns None when the street can't be trusted."""
+    r = dict(r)
+    street = clean_value(r.get("street")) or ("" if r.get("number") else clean_value(r.get("street_address")))
+    if not street or "," in street or len(street) > 60:
+        r["street"] = ""
+        return r
+    if not r.get("number"):
+        m = LEADING_NUMBER.match(street)
+        if m:
+            r["number"], street = m.group(1), m.group(2)
+        elif r["country"] not in NUMBER_FIRST:
+            m = TRAILING_NUMBER.match(street)
+            if m:
+                street, r["number"] = m.group(1), m.group(2)
+    elif street.startswith(r["number"] + " ") or street.endswith(" " + r["number"]):
+        street = street.replace(r["number"], "", 1).strip()
+    r["street"] = street
+    return r
+
+
+def atp_examples(rows, renderer, rng, oa_countries, per_spider_real=300, extra_passes=3):
     real_count = collections.Counter()
     for r in rows:
         cc = r["country"]
+        r = normalize_atp(r)
         fields = {TO_LABEL[k]: r.get(k, "") for k in FIELDS if r.get(k)}
         split = "test" if bucket("spider", r["spider"]) < 500 else "train"
         if r.get("full") and fields:
@@ -114,14 +143,16 @@ def atp_examples(rows, renderer, rng, per_spider_real=300):
                 real_count[r["spider"]] += 1
                 yield f"atp_real_{split}", text, spans, cc, "atp:" + r["spider"]
         if r.get("street") and split == "train":
-            rec = {k: r.get(k, "") for k in FIELDS}
-            rec["house_number"] = rec.pop("number")
-            rec["country"] = cc
-            if rng.random() < 0.6:
-                rec["name"] = r.get("name", "")
-            out = renderer.render(rec)
-            if out:
-                yield "train", out[0], out[1], cc, "atp:" + r["spider"]
+            # countries OA doesn't cover only have ATP, so render those rows more often
+            for _ in range(1 if cc in oa_countries else extra_passes):
+                rec = {k: r.get(k, "") for k in FIELDS}
+                rec["house_number"] = rec.pop("number")
+                rec["country"] = cc
+                if rng.random() < 0.6:
+                    rec["name"] = r.get("name", "")
+                out = renderer.render(rec)
+                if out:
+                    yield "train", out[0], out[1], cc, "atp:" + r["spider"]
 
 
 # --------------------------------------------------------------------------- OA
@@ -192,7 +223,8 @@ def main():
 
     rng = random.Random(args.seed)
     renderer = Renderer(names_by_country=names, seed=args.seed)
-    for split, text, spans, cc, src in atp_examples(atp_rows, renderer, rng):
+    oa_countries = set(pq.read_table(args.oa, columns=["country"]).column("country").unique().to_pylist())
+    for split, text, spans, cc, src in atp_examples(atp_rows, renderer, rng, oa_countries):
         writers[split].add(text, tags_for(text, spans), cc, src)
     print({s: w.n for s, w in writers.items()}, flush=True)
 
