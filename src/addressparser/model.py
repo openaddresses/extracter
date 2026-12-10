@@ -1,0 +1,70 @@
+"""Character-level sequence taggers.
+
+Both share: char + case embeddings -> residual convolutions (local context,
+relative position) -> a sequence encoder -> per-character tag logits.
+  arch="lstm":        BiLSTM encoder
+  arch="transformer": pre-norm Transformer encoder with sinusoidal positions
+"""
+
+import math
+
+import torch
+from torch import nn
+
+from .labels import NUM_TAGS
+
+
+def sinusoid(n, d, device):
+    pos = torch.arange(n, device=device, dtype=torch.float32)[:, None]
+    i = torch.arange(0, d, 2, device=device, dtype=torch.float32)
+    ang = pos / torch.pow(10000.0, i / d)
+    pe = torch.zeros(n, d, device=device)
+    pe[:, 0::2] = torch.sin(ang)
+    pe[:, 1::2] = torch.cos(ang)
+    return pe
+
+
+class Tagger(nn.Module):
+    def __init__(self, vocab_size, emb=96, case_emb=8, conv=192, hidden=192, layers=2, dropout=0.1,
+                 arch="lstm", heads=4, ff=768):
+        super().__init__()
+        self.config = dict(vocab_size=vocab_size, emb=emb, case_emb=case_emb, conv=conv, hidden=hidden,
+                           layers=layers, dropout=dropout, arch=arch, heads=heads, ff=ff)
+        self.arch = arch
+        self.emb = nn.Embedding(vocab_size, emb, padding_idx=0)
+        self.case = nn.Embedding(3, case_emb)
+        self.proj = nn.Conv1d(emb + case_emb, conv, 1)
+        self.convs = nn.ModuleList([nn.Conv1d(conv, conv, k, padding=k // 2) for k in (3, 5, 3)])
+        self.norms = nn.ModuleList([nn.LayerNorm(conv) for _ in self.convs])
+        self.drop = nn.Dropout(dropout)
+        if arch == "lstm":
+            self.lstm = nn.LSTM(conv, hidden, num_layers=layers, bidirectional=True, batch_first=True,
+                                dropout=dropout if layers > 1 else 0)
+            out_dim = 2 * hidden
+        else:
+            layer = nn.TransformerEncoderLayer(conv, heads, ff, dropout, activation="gelu",
+                                               batch_first=True, norm_first=True)
+            self.encoder = nn.TransformerEncoder(layer, layers, enable_nested_tensor=False)
+            self.final_norm = nn.LayerNorm(conv)
+            out_dim = conv
+        self.out = nn.Linear(out_dim, NUM_TAGS)
+
+    def forward(self, ids, cases, lengths=None):
+        x = torch.cat([self.emb(ids), self.case(cases)], dim=-1)
+        x = self.proj(x.transpose(1, 2))
+        for conv, norm in zip(self.convs, self.norms):
+            y = torch.relu(conv(x))
+            x = norm((x + y).transpose(1, 2)).transpose(1, 2)
+        x = self.drop(x.transpose(1, 2))
+        if self.arch == "lstm":
+            if lengths is not None:
+                x = nn.utils.rnn.pack_padded_sequence(x, lengths.cpu(), batch_first=True, enforce_sorted=False)
+                x, _ = self.lstm(x)
+                x, _ = nn.utils.rnn.pad_packed_sequence(x, batch_first=True, total_length=ids.shape[1])
+            else:
+                x, _ = self.lstm(x)
+        else:
+            x = x + sinusoid(x.shape[1], x.shape[2], x.device) * (1.0 / math.sqrt(x.shape[2]))
+            pad = ids == 0
+            x = self.final_norm(self.encoder(x, src_key_padding_mask=pad if pad.any() else None))
+        return self.out(self.drop(x))
