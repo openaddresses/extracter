@@ -135,7 +135,8 @@ class PlaceIndex:
 def row_from_tags(t, cc):
     number = clean(t.get("addr:housenumber"))
     street = clean(t.get("addr:street")) or clean(t.get("addr:place"))
-    if not (number and street) or ";" in number or len(number) > 12:
+    # skip lists ("12;14") and Plus Codes ("7WW3+HMX"), which some mappers put in addr:housenumber
+    if not (number and street) or ";" in number or "+" in number or len(number) > 12:
         return None
     district = next((clean(t[k]) for k in DISTRICT_KEYS if t.get(k)), "")
     region = next((clean(t[k]) for k in REGION_KEYS if t.get(k)), "")
