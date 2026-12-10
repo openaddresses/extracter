@@ -304,37 +304,35 @@ $("copyb").addEventListener("click", async () => {
   catch (e) { $("bstat").textContent = "Copy was blocked by the browser"; }
 });
 
-async function fetchBytes(url, onProgress) {
-  const res = await fetch(url);
-  if (!res.ok) throw new Error(`${url}: HTTP ${res.status}`);
-  const total = +res.headers.get("content-length") || 0;
-  if (!res.body || !res.body.getReader) return new Uint8Array(await res.arrayBuffer());
-  const reader = res.body.getReader(), parts = []; let got = 0;
-  for (;;) { const {done, value} = await reader.read(); if (done) break; parts.push(value); got += value.length; onProgress(got, total); }
-  const out = new Uint8Array(got); let o = 0; for (const p of parts) { out.set(p, o); o += p.length; }
-  return out;
+// The host blocks fetch() of the page's own files but serves them to <script> tags, so
+// web/build.sh ships the wasm and the model as base64 strings in .js files.
+function loadScript(src) {
+  return new Promise((ok, fail) => {
+    const el = document.createElement("script");
+    el.src = src; el.async = true;
+    el.onload = ok; el.onerror = () => fail(new Error(`${src} did not load`));
+    document.head.appendChild(el);
+  });
 }
+const b64bytes = (b64, out, off) => { const bin = atob(b64); for (let i = 0; i < bin.length; i++) out[off + i] = bin.charCodeAt(i); return bin.length; };
 
 (async () => {
   try {
     const mb = n => (n / 1e6).toFixed(1);
-    // the model ships as base64 text chunks (see web/build.sh); fetch them in parallel
-    const manifest = JSON.parse(dec.decode(await fetchBytes("model.json", () => {})));
-    const got = manifest.chunks.map(() => 0);
-    const show = () => { $("loading").textContent = `Loading model ${mb(got.reduce((a, b) => a + b, 0) * 3 / 4)} / ${mb(manifest.bytes)} MB…`; };
-    const [wasm, ...chunks] = await Promise.all([
-      fetchBytes("addressparser.wasm", () => {}),
-      ...manifest.chunks.map((name, i) => fetchBytes(name, g => { got[i] = g; show(); }))]);
+    await loadScript("parser.js");
+    const info = self.AP_MODEL_INFO; let done = 0;
+    const show = () => { $("loading").textContent = `Loading model: ${done} of ${info.chunks} parts (${mb(info.bytes)} MB)…`; };
+    show();
+    await Promise.all(Array.from({length: info.chunks}, (_, i) =>
+      loadScript(`model-${String(i).padStart(2, "0")}.js`).then(() => { done++; show(); })));
     $("loading").textContent = "Starting parser…";
-    const model = new Uint8Array(manifest.bytes); let off = 0;
-    for (const c of chunks) {
-      const bin = atob(dec.decode(c));
-      for (let i = 0; i < bin.length; i++) model[off + i] = bin.charCodeAt(i);
-      off += bin.length;
-    }
-    if (off !== manifest.bytes) throw new Error(`model is ${off} bytes, expected ${manifest.bytes}`);
+    const model = new Uint8Array(info.bytes); let off = 0;
+    for (let i = 0; i < info.chunks; i++) { off += b64bytes(self.AP_MODEL[i], model, off); self.AP_MODEL[i] = null; }
+    if (off !== info.bytes) throw new Error(`model is ${off} bytes, expected ${info.bytes}`);
+    const wasm = new Uint8Array(self.AP_WASM.length * 3 / 4 + 3);
+    const wasmLen = b64bytes(self.AP_WASM, wasm, 0);
     $("f-size").textContent = `${mb(model.length)} MB`;
-    const {instance} = await WebAssembly.instantiate(wasm, {});
+    const {instance} = await WebAssembly.instantiate(wasm.subarray(0, wasmLen), {});
     const x = instance.exports, p = x.ap_alloc(model.length);
     new Uint8Array(x.memory.buffer, p, model.length).set(model);
     const err = x.ap_load(p, model.length);
@@ -344,7 +342,7 @@ async function fetchBytes(url, onProgress) {
     $("q").dispatchEvent(new Event("input"));
     batchResults = runBatch();
   } catch (e) {
-    $("marked").innerHTML = `<span class="note">Could not load the parser: ${esc(e.message)}</span>`;
+    $("marked").innerHTML = `<span class="note">Could not load the parser: ${esc(e.name)}: ${esc(e.message)}</span>`;
   }
 })();
 }

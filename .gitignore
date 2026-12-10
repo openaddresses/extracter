@@ -6,5 +6,5 @@ __pycache__/
 checkpoints/
 rust/target/
 web/addressparser.wasm
-web/model-*.txt
-web/model.json
+web/model-*.js
+web/parser.js
