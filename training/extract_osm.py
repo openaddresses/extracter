@@ -28,7 +28,6 @@ import time
 import numpy as np
 import pyarrow as pa
 import pyarrow.parquet as pq
-import requests
 
 DATA = os.path.join(os.path.dirname(__file__), "..", "data")
 OSM = os.path.join(DATA, "osm")
@@ -67,11 +66,16 @@ def download(region, path):
     url = GEOFABRIK.format(region)
     tmp = path + ".part"
     t = time.time()
-    with requests.get(url, stream=True, timeout=60, headers={"User-Agent": "addressparser-research"}) as r:
-        r.raise_for_status()
-        with open(tmp, "wb") as f:
-            for chunk in r.iter_content(1 << 20):
-                f.write(chunk)
+    # curl resumes the .part file (-C -) and retries dropped connections
+    for attempt in range(20):
+        r = subprocess.run(["curl", "-sSfL", "-C", "-", "--retry", "5", "--retry-all-errors", "--speed-time", "60",
+                            "--speed-limit", "10000", "-A", "addressparser-research", "-o", tmp, url])
+        if r.returncode == 0:
+            break
+        print(f"  curl exit {r.returncode}, resuming ({attempt + 1})", flush=True)
+        time.sleep(10)
+    else:
+        raise RuntimeError(f"download failed: {url}")
     os.rename(tmp, path)
     print(f"  downloaded {os.path.getsize(path) / 1e6:.0f} MB in {time.time() - t:.0f}s", flush=True)
 
