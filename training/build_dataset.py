@@ -183,28 +183,45 @@ def render_batch(batch):
 
 
 class ShardWriter:
-    def __init__(self, outdir, split, rows_per_shard=500_000):
+    """Writes rows to `n_shards` parquet files, each row to a random shard, so
+    every shard is a uniform mix (the inputs arrive clustered by country)."""
+
+    def __init__(self, outdir, split, n_shards, seed=0, flush_rows=50_000):
         self.dir = os.path.join(outdir, split)
         os.makedirs(self.dir, exist_ok=True)
-        self.buf = {"text": [], "tags": [], "country": [], "source": []}
+        self.rng = random.Random(f"{seed}:{split}")
+        self.n_shards = n_shards
+        self.bufs = [{"text": [], "tags": [], "country": [], "source": []} for _ in range(n_shards)]
+        self.writers = [None] * n_shards
+        self.flush_rows = flush_rows
         self.n = 0
-        self.shard = 0
-        self.rows_per_shard = rows_per_shard
 
     def add(self, text, tags, cc, source):
         assert len(text) == len(tags)
-        for k, v in zip(self.buf, (text, tags, cc, source)):
-            self.buf[k].append(v)
+        k = self.rng.randrange(self.n_shards)
+        buf = self.bufs[k]
+        for key, v in zip(buf, (text, tags, cc, source)):
+            buf[key].append(v)
         self.n += 1
-        if len(self.buf["text"]) >= self.rows_per_shard:
-            self.flush()
+        if len(buf["text"]) >= self.flush_rows:
+            self._flush(k)
+
+    def _flush(self, k):
+        buf = self.bufs[k]
+        if not buf["text"]:
+            return
+        table = pa.table(buf)
+        if self.writers[k] is None:
+            self.writers[k] = pq.ParquetWriter(os.path.join(self.dir, f"{k:04d}.parquet"), table.schema)
+        self.writers[k].write_table(table)
+        self.bufs[k] = {key: [] for key in buf}
 
     def flush(self):
-        if not self.buf["text"]:
-            return
-        pq.write_table(pa.table(self.buf), os.path.join(self.dir, f"{self.shard:04d}.parquet"))
-        self.shard += 1
-        self.buf = {k: [] for k in self.buf}
+        for k in range(self.n_shards):
+            self._flush(k)
+            if self.writers[k] is not None:
+                self.writers[k].close()
+                self.writers[k] = None
 
 
 def main():
@@ -219,7 +236,8 @@ def main():
 
     names, atp_rows = load_atp(args.atp)
     print(f"ATP: {len(atp_rows):,} rows, names for {len(names)} countries", flush=True)
-    writers = {s: ShardWriter(args.out, s) for s in ("train", "test", "atp_real_train", "atp_real_test")}
+    shard_counts = {"train": 48, "test": 4, "atp_real_train": 1, "atp_real_test": 1}
+    writers = {s: ShardWriter(args.out, s, n, args.seed) for s, n in shard_counts.items()}
 
     rng = random.Random(args.seed)
     renderer = Renderer(names_by_country=names, seed=args.seed)

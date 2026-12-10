@@ -35,7 +35,7 @@ CJK_TEMPLATES = {
     "MO": "{{{house}}}\n{{{country}}} {{{state}}} {{{suburb}}} {{{city}}} {{{road}}} {{{house_number}}} {{{unit}}}",
     "KR": "{{{house}}}\n{{{country}}} {{{state}}} {{{city}}} {{{suburb}}} {{{road}}} {{{house_number}}} {{{unit}}}\n{{{postcode}}}",
 }
-CJK_NOSPACE_P = {"JP": 0.8, "CN": 0.8, "TW": 0.8, "HK": 0.7, "MO": 0.7, "KR": 0.1}
+CJK_NOSPACE_P = {"JP": 0.8, "CN": 0.8, "TW": 0.8, "HK": 0.7, "MO": 0.7}  # Korean is written with spaces
 
 COMPONENT_VAR = {
     "name": "house", "house_number": "house_number", "street": "road", "unit": "unit",
@@ -500,7 +500,7 @@ class Renderer:
         line_sep = ", " if r < 0.7 else " " if r < 0.85 else " - " if r < 0.88 else "; " if r < 0.9 else ","
         drop_commas = rng.random() < 0.15
         nospace = cjk and rng.random() < CJK_NOSPACE_P.get(cc, 0)
-        for s in segs:
+        for i, s in enumerate(segs):
             if s[1] is not None:
                 continue
             t = s[0].replace("\n", line_sep)
@@ -509,6 +509,11 @@ class Renderer:
             if nospace:
                 t = t.strip() if t.strip() else ""
                 t = t.replace(", ", "").replace(",", "")
+                # never glue a numeric unit onto the house number ("5-57" + "383号室")
+                prev_l = segs[i - 1][1] if i > 0 else None
+                nxt = segs[i + 1] if i + 1 < len(segs) else None
+                if prev_l == "house_number" and nxt and nxt[1] == "unit" and nxt[0][:1].isdigit():
+                    t = rng.choice([" ", "-"])
             s[0] = re.sub(r"\s+", " ", t)
         # whole-string casing
         r = rng.random()
