@@ -1,0 +1,60 @@
+{"text": "1600 Pennsylvania Ave, Washington, DC", "expect": {"house_number": "1600", "street": "Pennsylvania Ave", "city": "Washington", "region": "DC"}}
+{"text": "1600 Pennsylvania Avenue NW, Washington, DC 20500", "expect": {"house_number": "1600", "street": "Pennsylvania Avenue NW", "city": "Washington", "region": "DC", "postcode": "20500"}}
+{"text": "350 5th Ave Suite 3400 New York NY 10118", "expect": {"house_number": "350", "street": "5th Ave", "unit": "Suite 3400", "city": "New York", "region": "NY", "postcode": "10118"}}
+{"text": "123 main st apt 4b springfield il 62704", "expect": {"house_number": "123", "street": "main st", "unit": "apt 4b", "city": "springfield", "region": "il", "postcode": "62704"}}
+{"text": "Starbucks, 1912 Pike Pl, Seattle, WA 98101", "expect": {"name": "Starbucks", "house_number": "1912", "street": "Pike Pl", "city": "Seattle", "region": "WA", "postcode": "98101"}}
+{"text": "4059 Mt Lee Dr, Hollywood, CA 90068, USA", "expect": {"house_number": "4059", "street": "Mt Lee Dr", "city": "Hollywood", "region": "CA", "postcode": "90068", "country": "USA"}}
+{"text": "742 Evergreen Terrace", "expect": {"house_number": "742", "street": "Evergreen Terrace"}}
+{"text": "Minneapolis, MN", "expect": {"city": "Minneapolis", "region": "MN"}}
+{"text": "02139", "expect": {"postcode": "02139"}}
+{"text": "77 Massachusetts Ave #32-123, Cambridge MA 02139", "expect": {"house_number": "77", "street": "Massachusetts Ave", "unit": "#32-123", "city": "Cambridge", "region": "MA", "postcode": "02139"}}
+{"text": "W5823 County Road N, Plymouth, WI", "expect": {"house_number": "W5823", "street": "County Road N", "city": "Plymouth", "region": "WI"}}
+{"text": "290 Bremner Blvd, Toronto, ON M5V 3L9, Canada", "expect": {"house_number": "290", "street": "Bremner Blvd", "city": "Toronto", "region": "ON", "postcode": "M5V 3L9", "country": "Canada"}}
+{"text": "1000 rue De La Gauchetière O, Montréal, QC H3B 4W5", "expect": {"house_number": "1000", "street": "rue De La Gauchetière O", "city": "Montréal", "region": "QC", "postcode": "H3B 4W5"}}
+{"text": "10 Downing Street, London SW1A 2AA", "expect": {"house_number": "10", "street": "Downing Street", "city": "London", "postcode": "SW1A 2AA"}}
+{"text": "Flat 3, 221B Baker St, London NW1 6XE, United Kingdom", "expect": {"unit": "Flat 3", "house_number": "221B", "street": "Baker St", "city": "London", "postcode": "NW1 6XE", "country": "United Kingdom"}}
+{"text": "Unit 4/12 Haugh St, Lovely Banks VIC 3213", "expect": {"unit": "Unit 4", "house_number": "12", "street": "Haugh St", "city": "Lovely Banks", "region": "VIC", "postcode": "3213"}}
+{"text": "Sydney Opera House, Bennelong Point, Sydney NSW 2000, Australia", "expect": {"name": "Sydney Opera House", "street": "Bennelong Point", "city": "Sydney", "region": "NSW", "postcode": "2000", "country": "Australia"}}
+{"text": "15 Queen Street, Auckland 1010, New Zealand", "expect": {"house_number": "15", "street": "Queen Street", "city": "Auckland", "postcode": "1010", "country": "New Zealand"}}
+{"text": "Platz der Republik 1, 11011 Berlin", "expect": {"street": "Platz der Republik", "house_number": "1", "postcode": "11011", "city": "Berlin"}}
+{"text": "Saarbrückener Str. 230, 38116 Braunschweig, Deutschland", "expect": {"street": "Saarbrückener Str.", "house_number": "230", "postcode": "38116", "city": "Braunschweig", "country": "Deutschland"}}
+{"text": "hauptstrasse 5a 8001 zürich", "expect": {"street": "hauptstrasse", "house_number": "5a", "postcode": "8001", "city": "zürich"}}
+{"text": "Stephansplatz 3, 1010 Wien, Österreich", "expect": {"street": "Stephansplatz", "house_number": "3", "postcode": "1010", "city": "Wien", "country": "Österreich"}}
+{"text": "55 Rue du Faubourg Saint-Honoré, 75008 Paris, France", "expect": {"house_number": "55", "street": "Rue du Faubourg Saint-Honoré", "postcode": "75008", "city": "Paris", "country": "France"}}
+{"text": "12 bis avenue des Champs-Élysées 75008 Paris", "expect": {"house_number": "12 bis", "street": "avenue des Champs-Élysées", "postcode": "75008", "city": "Paris"}}
+{"text": "Calle de Alcalá 42, 28014 Madrid", "expect": {"street": "Calle de Alcalá", "house_number": "42", "postcode": "28014", "city": "Madrid"}}
+{"text": "C/ Mayor, 5, 3º B, 28013 Madrid, España", "expect": {"street": "C/ Mayor", "house_number": "5", "unit": "3º B", "postcode": "28013", "city": "Madrid", "country": "España"}}
+{"text": "Via del Corso 300, 00186 Roma RM", "expect": {"street": "Via del Corso", "house_number": "300", "postcode": "00186", "city": "Roma", "region": "RM"}}
+{"text": "Piazza San Marco 1, 30124 Venezia, Italia", "expect": {"street": "Piazza San Marco", "house_number": "1", "postcode": "30124", "city": "Venezia", "country": "Italia"}}
+{"text": "Damrak 1, 1012 LG Amsterdam", "expect": {"street": "Damrak", "house_number": "1", "postcode": "1012 LG", "city": "Amsterdam"}}
+{"text": "Rue de la Loi 16, 1000 Bruxelles, Belgique", "expect": {"street": "Rue de la Loi", "house_number": "16", "postcode": "1000", "city": "Bruxelles", "country": "Belgique"}}
+{"text": "Avenida Paulista, 1578 - Bela Vista, São Paulo - SP, 01310-200", "expect": {"street": "Avenida Paulista", "house_number": "1578", "district": "Bela Vista", "city": "São Paulo", "region": "SP", "postcode": "01310-200"}}
+{"text": "Rua Perimetral, 74, Centro, Araguaína - TO, 77823-380, Brasil", "expect": {"street": "Rua Perimetral", "house_number": "74", "district": "Centro", "city": "Araguaína", "region": "TO", "postcode": "77823-380", "country": "Brasil"}}
+{"text": "Av. Paseo de la Reforma 505, Cuauhtémoc, 06500 Ciudad de México, CDMX", "expect": {"street": "Av. Paseo de la Reforma", "house_number": "505", "district": "Cuauhtémoc", "postcode": "06500", "city": "Ciudad de México", "region": "CDMX"}}
+{"text": "Av. Corrientes 1234, C1043 CABA, Argentina", "expect": {"street": "Av. Corrientes", "house_number": "1234", "postcode": "C1043", "city": "CABA", "country": "Argentina"}}
+{"text": "ul. Marszałkowska 10/16, 00-590 Warszawa", "expect": {"street": "ul. Marszałkowska", "house_number": "10/16", "postcode": "00-590", "city": "Warszawa"}}
+{"text": "Václavské náměstí 68, 110 00 Praha 1", "expect": {"street": "Václavské náměstí", "house_number": "68", "postcode": "110 00", "city": "Praha 1"}}
+{"text": "Drottninggatan 53, 111 21 Stockholm", "expect": {"street": "Drottninggatan", "house_number": "53", "postcode": "111 21", "city": "Stockholm"}}
+{"text": "Karl Johans gate 22, 0159 Oslo, Norge", "expect": {"street": "Karl Johans gate", "house_number": "22", "postcode": "0159", "city": "Oslo", "country": "Norge"}}
+{"text": "Mannerheimintie 1 A 5, 00100 Helsinki", "expect": {"street": "Mannerheimintie", "house_number": "1", "unit": "A 5", "postcode": "00100", "city": "Helsinki"}}
+{"text": "ул. Тверская, д. 7, Москва, 125009", "expect": {"street": "ул. Тверская", "house_number": "д. 7", "city": "Москва", "postcode": "125009"}}
+{"text": "Невский проспект 28, Санкт-Петербург", "expect": {"street": "Невский проспект", "house_number": "28", "city": "Санкт-Петербург"}}
+{"text": "Λεωφόρος Βασιλίσσης Σοφίας 2, Αθήνα 106 74", "expect": {"street": "Λεωφόρος Βασιλίσσης Σοφίας", "house_number": "2", "city": "Αθήνα", "postcode": "106 74"}}
+{"text": "İstiklal Caddesi No:25, Beyoğlu, İstanbul", "expect": {"street": "İstiklal Caddesi", "house_number": "No:25", "district": "Beyoğlu", "city": "İstanbul"}}
+{"text": "〒100-8111 東京都千代田区千代田1-1", "expect": {"postcode": "〒100-8111", "region": "東京都", "city": "千代田区", "street": "千代田", "house_number": "1-1"}}
+{"text": "島根県松江市大野町315", "expect": {"region": "島根県", "city": "松江市", "street": "大野町", "house_number": "315"}}
+{"text": "서울특별시 송파구 올림픽로 300", "expect": {"region": "서울특별시", "city": "송파구", "street": "올림픽로", "house_number": "300"}}
+{"text": "경상북도 경주시 봉황로 33-1", "expect": {"region": "경상북도", "city": "경주시", "street": "봉황로", "house_number": "33-1"}}
+{"text": "台北市信義區信義路五段7號", "expect": {"region": "台北市", "district": "信義區", "street": "信義路五段", "house_number": "7號"}}
+{"text": "湖北省武汉市武昌区彭刘杨路192号", "expect": {"region": "湖北省", "city": "武汉市", "district": "武昌区", "street": "彭刘杨路", "house_number": "192号"}}
+{"text": "香港中西區白加道27號", "expect": {"region": "香港", "district": "中西區", "street": "白加道", "house_number": "27號"}}
+{"text": "9 กรุงเกษม พระนคร Bangkok 10200", "expect": {"house_number": "9", "street": "กรุงเกษม", "district": "พระนคร", "city": "Bangkok", "postcode": "10200"}}
+{"text": "شارع الملك فهد 6443، الرياض 12345", "expect": {"street": "شارع الملك فهد", "house_number": "6443", "city": "الرياض", "postcode": "12345"}}
+{"text": "רחוב הרצל 15, תל אביב", "expect": {"street": "רחוב הרצל", "house_number": "15", "city": "תל אביב"}}
+{"text": "1 Infinite Loop, Cupertino, CA 95014", "expect": {"house_number": "1", "street": "Infinite Loop", "city": "Cupertino", "region": "CA", "postcode": "95014"}}
+{"text": "PO Box 1234, Anchorage AK 99501", "expect": {"unit": "PO Box 1234", "city": "Anchorage", "region": "AK", "postcode": "99501"}}
+{"text": "Chicago IL 60601", "expect": {"city": "Chicago", "region": "IL", "postcode": "60601"}}
+{"text": "75001 Paris", "expect": {"postcode": "75001", "city": "Paris"}}
+{"text": "Main Street, Dublin 2, Ireland", "expect": {"street": "Main Street", "city": "Dublin 2", "country": "Ireland"}}
+{"text": "Kemang Raya No. 8, Jakarta Selatan 12730, Indonesia", "expect": {"street": "Kemang Raya", "house_number": "No. 8", "city": "Jakarta Selatan", "postcode": "12730", "country": "Indonesia"}}
+{"text": "12 MG Road, Bengaluru, Karnataka 560001", "expect": {"house_number": "12", "street": "MG Road", "city": "Bengaluru", "region": "Karnataka", "postcode": "560001"}}
