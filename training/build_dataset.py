@@ -1,0 +1,219 @@
+"""Build tagged training/eval shards from the OA sample and All the Places rows.
+
+Each output row is (text, tags, country, source) where `tags` is a string the
+same length as `text`: '.' for outside, and for label i the character
+chr(ord('a') + i) (inside) or its upper case (first character of a span).
+
+Splits:
+  train / test       OA + ATP structured rows, rendered. Test holds out whole
+                     places (hash of country+city/postcode), not just rows.
+  atp_real_train /   real `addr:full` strings from ATP aligned to their
+  atp_real_test      structured fields, split by spider.
+
+Usage: uv run python training/build_dataset.py
+"""
+
+import argparse
+import collections
+import gzip
+import hashlib
+import json
+import multiprocessing as mp
+import os
+import random
+import re
+import sys
+
+import pyarrow as pa
+import pyarrow.parquet as pq
+
+sys.path.insert(0, os.path.dirname(__file__))
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
+
+from addressparser.labels import LABEL_ID  # noqa: E402
+from render import Renderer, clean_value  # noqa: E402
+
+DATA = os.path.join(os.path.dirname(__file__), "..", "data")
+FIELDS = ("number", "street", "unit", "city", "district", "region", "postcode")
+TO_LABEL = {"number": "house_number", "street": "street", "unit": "unit", "city": "city",
+            "district": "district", "region": "region", "postcode": "postcode"}
+
+
+def bucket(*parts, n=1000):
+    h = hashlib.blake2b("\x1f".join(parts).encode(), digest_size=8).digest()
+    return int.from_bytes(h, "little") % n
+
+
+def tags_for(text, spans):
+    tags = ["."] * len(text)
+    for a, b, label in spans:
+        c = chr(ord("a") + LABEL_ID[label])
+        tags[a:b] = [c] * (b - a)
+        tags[a] = c.upper()
+    return "".join(tags)
+
+
+# --------------------------------------------------------------------------- ATP
+
+def load_atp(path):
+    names = collections.defaultdict(set)
+    rows = []
+    with gzip.open(path, "rt", encoding="utf-8") as f:
+        for line in f:
+            r = json.loads(line)
+            n = clean_value(r.get("name"))
+            if n and len(n) < 60 and len(names[r["country"]]) < 20000:
+                names[r["country"]].add(n)
+            rows.append(r)
+    return {k: sorted(v) for k, v in names.items()}, rows
+
+
+def align_full(full, fields):
+    """Label a real formatted address by locating each structured value in it.
+
+    Returns spans or None when any value is missing/ambiguous or text is left
+    unexplained."""
+    full = clean_value(full)
+    low = full.lower()
+    taken = [False] * len(full)
+    spans = []
+    for label, v in sorted(fields.items(), key=lambda kv: -len(kv[1])):
+        v = clean_value(v)
+        if not v:
+            continue
+        hits = []
+        for m in re.finditer(re.escape(v.lower()), low):
+            a, b = m.span()
+            if (a > 0 and low[a - 1].isalnum()) or (b < len(low) and low[b].isalnum()):
+                continue
+            if not any(taken[a:b]):
+                hits.append((a, b))
+        if len(hits) != 1:
+            return None, None
+        a, b = hits[0]
+        taken[a:b] = [True] * (b - a)
+        spans.append((a, b, label))
+    leftover = sum(1 for c, t in zip(full, taken) if not t and c.isalnum())
+    if leftover > 0 or not spans:
+        return None, None
+    return full, sorted(spans)
+
+
+def atp_examples(rows, renderer, rng, per_spider_real=300):
+    real_count = collections.Counter()
+    for r in rows:
+        cc = r["country"]
+        fields = {TO_LABEL[k]: r.get(k, "") for k in FIELDS if r.get(k)}
+        split = "test" if bucket("spider", r["spider"]) < 500 else "train"
+        if r.get("full") and fields:
+            f2 = dict(fields)
+            if r.get("country") and r["country"].lower() in r["full"].lower().split():
+                f2["country"] = r["country"]
+            text, spans = align_full(r["full"], f2)
+            if text and real_count[r["spider"]] < per_spider_real:
+                real_count[r["spider"]] += 1
+                yield f"atp_real_{split}", text, spans, cc, "atp:" + r["spider"]
+        if r.get("street") and split == "train":
+            rec = {k: r.get(k, "") for k in FIELDS}
+            rec["house_number"] = rec.pop("number")
+            rec["country"] = cc
+            if rng.random() < 0.6:
+                rec["name"] = r.get("name", "")
+            out = renderer.render(rec)
+            if out:
+                yield "train", out[0], out[1], cc, "atp:" + r["spider"]
+
+
+# --------------------------------------------------------------------------- OA
+
+_worker = {}
+
+
+def _init(names, seed):
+    _worker["r"] = Renderer(names_by_country=names, seed=seed + os.getpid())
+
+
+def render_batch(batch):
+    r = _worker["r"]
+    out = []
+    for row in batch:
+        cc = row["country"]
+        place = row.get("city") or (row.get("postcode") or "")[:3] or row.get("street") or ""
+        split = "test" if bucket(cc, place.lower()) < 30 else "train"
+        rec = {"country": cc, "house_number": row["number"], "street": row["street"], "unit": row["unit"],
+               "city": row["city"], "district": row["district"], "region": row["region"], "postcode": row["postcode"]}
+        backfill = row.get("oa_backfill") or []
+        if "district" in backfill and cc in ("US", "CA") and r.rng.random() < 0.95:
+            rec["district"] = ""
+        res = r.render(rec)
+        if res:
+            out.append((split, res[0], tags_for(*res), cc, "oa"))
+    return out
+
+
+class ShardWriter:
+    def __init__(self, outdir, split, rows_per_shard=500_000):
+        self.dir = os.path.join(outdir, split)
+        os.makedirs(self.dir, exist_ok=True)
+        self.buf = {"text": [], "tags": [], "country": [], "source": []}
+        self.n = 0
+        self.shard = 0
+        self.rows_per_shard = rows_per_shard
+
+    def add(self, text, tags, cc, source):
+        assert len(text) == len(tags)
+        for k, v in zip(self.buf, (text, tags, cc, source)):
+            self.buf[k].append(v)
+        self.n += 1
+        if len(self.buf["text"]) >= self.rows_per_shard:
+            self.flush()
+
+    def flush(self):
+        if not self.buf["text"]:
+            return
+        pq.write_table(pa.table(self.buf), os.path.join(self.dir, f"{self.shard:04d}.parquet"))
+        self.shard += 1
+        self.buf = {k: [] for k in self.buf}
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--oa", default=os.path.join(DATA, "oa_sample.parquet"))
+    ap.add_argument("--atp", default=os.path.join(DATA, "atp", "atp.jsonl.gz"))
+    ap.add_argument("--out", default=os.path.join(DATA, "dataset"))
+    ap.add_argument("--workers", type=int, default=12)
+    ap.add_argument("--seed", type=int, default=7)
+    ap.add_argument("--passes", type=int, default=1, help="render each OA row this many times")
+    args = ap.parse_args()
+
+    names, atp_rows = load_atp(args.atp)
+    print(f"ATP: {len(atp_rows):,} rows, names for {len(names)} countries", flush=True)
+    writers = {s: ShardWriter(args.out, s) for s in ("train", "test", "atp_real_train", "atp_real_test")}
+
+    rng = random.Random(args.seed)
+    renderer = Renderer(names_by_country=names, seed=args.seed)
+    for split, text, spans, cc, src in atp_examples(atp_rows, renderer, rng):
+        writers[split].add(text, tags_for(text, spans), cc, src)
+    print({s: w.n for s, w in writers.items()}, flush=True)
+
+    pf = pq.ParquetFile(args.oa)
+    cols = ["number", "street", "unit", "city", "district", "region", "postcode", "oa_backfill", "country"]
+
+    def batches():
+        for _ in range(args.passes):
+            for b in pf.iter_batches(batch_size=5000, columns=cols):
+                yield b.to_pylist()
+
+    with mp.Pool(args.workers, initializer=_init, initargs=(names, args.seed)) as pool:
+        for i, out in enumerate(pool.imap_unordered(render_batch, batches(), chunksize=2)):
+            for split, text, tags, cc, src in out:
+                writers[split].add(text, tags, cc, src)
+            if i % 200 == 0:
+                print({s: w.n for s, w in writers.items()}, flush=True)
+    for w in writers.values():
+        w.flush()
+    print("done", {s: w.n for s, w in writers.items()})
+
+
+if __name__ == "__main__":
+    main()
