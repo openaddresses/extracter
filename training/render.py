@@ -1,0 +1,554 @@
+"""Render structured address records into labeled, realistic address strings.
+
+A record is a dict with any of: name, house_number, street, unit, district,
+city, region, postcode, plus a 2-letter `country` code. render() returns
+(text, spans) where spans are (start, end, label) character offsets.
+
+Formats come from OpenCage's address-formatting templates (MIT), with custom
+big-to-small orderings for CJK-script addresses. Augmentation (abbreviations,
+casing, dropped components, synthetic units, typos...) uses libpostal's
+dictionaries (MIT) and CLDR country names via babel.
+"""
+
+import functools
+import os
+import random
+import re
+import unicodedata
+
+import yaml
+
+ROOT = os.path.join(os.path.dirname(__file__), "..")
+AF_CONF = os.path.join(ROOT, "vendor", "address-formatting", "conf")
+LP_DICT = os.path.join(ROOT, "vendor", "libpostal", "resources", "dictionaries")
+
+# Countries where OA's `district` usually means county/province rather than a
+# neighbourhood, so it seldom appears in a written address.
+COUNTY_LIKE = {"US", "CA", "GB", "IE", "ES", "IT", "AU", "NZ", "DE", "AT", "NO", "SE", "FI", "DK", "PL", "CZ",
+               "SK", "HU", "RO", "BG", "HR", "SI", "LT", "LV", "EE", "NL", "BE", "CH", "FR", "PT", "GR", "ZA"}
+
+CJK_TEMPLATES = {
+    "JP": "{{{house}}}\n{{{postcode}}}\n{{{state}}} {{{city}}} {{{suburb}}} {{{road}}} {{{house_number}}} {{{unit}}}",
+    "CN": "{{{house}}}\n{{{postcode}}}\n{{{country}}} {{{state}}} {{{city}}} {{{suburb}}} {{{road}}} {{{house_number}}} {{{unit}}}",
+    "TW": "{{{house}}}\n{{{postcode}}} {{{country}}} {{{state}}} {{{suburb}}} {{{city}}} {{{road}}} {{{house_number}}} {{{unit}}}",
+    "HK": "{{{house}}}\n{{{country}}} {{{state}}} {{{suburb}}} {{{city}}} {{{road}}} {{{house_number}}} {{{unit}}}",
+    "MO": "{{{house}}}\n{{{country}}} {{{state}}} {{{suburb}}} {{{city}}} {{{road}}} {{{house_number}}} {{{unit}}}",
+    "KR": "{{{house}}}\n{{{country}}} {{{state}}} {{{city}}} {{{suburb}}} {{{road}}} {{{house_number}}} {{{unit}}}\n{{{postcode}}}",
+}
+CJK_NOSPACE_P = {"JP": 0.8, "CN": 0.8, "TW": 0.8, "HK": 0.7, "MO": 0.7, "KR": 0.1}
+
+COMPONENT_VAR = {
+    "name": "house", "house_number": "house_number", "street": "road", "unit": "unit",
+    "district": "suburb", "city": "city", "region": "state", "postcode": "postcode", "country": "country",
+}
+
+SEC = re.compile(r"\{\{#first\}\}(.*?)\{\{/first\}\}", re.S)
+VAR = re.compile(r"\{\{\{(\w+)\}\}\}")
+PH_BASE = 0xE000  # private-use placeholders, one per component
+CJK_RE = re.compile(r"[぀-ヿ㐀-䶿一-鿿가-힯豈-﫿]")
+MOJIBAKE_RE = re.compile(r"[À-ÿ]{3,}|[ÂÃ][\u0080-¿]")
+WORD_RE = re.compile(r"\w+\.?|\W+", re.U)
+
+
+# --------------------------------------------------------------------------- resources
+
+class _Loader(yaml.SafeLoader):
+    pass
+
+
+@functools.cache
+def templates():
+    with open(os.path.join(AF_CONF, "countries", "worldwide.yaml"), encoding="utf-8") as f:
+        return yaml.load(f, Loader=_Loader)
+
+
+@functools.cache
+def country_langs():
+    with open(os.path.join(AF_CONF, "country2lang.yaml"), encoding="utf-8") as f:
+        raw = yaml.safe_load(f)
+    return {k: [x.strip() for x in str(v).split(",")] for k, v in raw.items()}
+
+
+@functools.cache
+def state_codes():
+    """country -> (code -> [names], lowercased name -> code)"""
+    with open(os.path.join(AF_CONF, "state_codes.yaml"), encoding="utf-8") as f:
+        raw = yaml.safe_load(f)
+    out = {}
+    for cc, codes in raw.items():
+        by_code, by_name = {}, {}
+        for code, names in (codes or {}).items():
+            names = [names] if isinstance(names, str) else [v for v in names.values() if isinstance(v, str)]
+            by_code[str(code)] = names
+            for n in names:
+                by_name[n.lower()] = str(code)
+        out[cc] = (by_code, by_name)
+    return out
+
+
+@functools.cache
+def lp_groups(lang, kind):
+    """libpostal dictionary: list of alternatives per line, canonical first."""
+    path = os.path.join(LP_DICT, lang, kind + ".txt")
+    if not os.path.exists(path):
+        return []
+    groups = []
+    with open(path, encoding="utf-8") as f:
+        for line in f:
+            line = line.strip()
+            if line and not line.startswith("#"):
+                groups.append([x for x in line.split("|") if x])
+    return groups
+
+
+@functools.cache
+def abbrev_map(langs):
+    """lowercased single word -> list of alternatives, over street types and directionals."""
+    m = {}
+    for lang in langs:
+        for kind in ("street_types", "directionals"):
+            for g in lp_groups(lang, kind):
+                alts = [a for a in g if " " not in a]
+                if len(alts) < 2:
+                    continue
+                for a in alts:
+                    m.setdefault(a, alts)
+    return m
+
+
+COMMON_UNIT_WORDS = {
+    "en": [["apt", "apartment", "apt."], ["unit"], ["suite", "ste", "ste."], ["flat"], ["room", "rm"], ["floor", "fl"], ["bldg", "building"], ["lot"], ["space", "spc"]],
+    "de": [["wohnung", "whg.", "whg"], ["app.", "apartment"], ["top"], ["etage"], ["og"]],
+    "fr": [["appartement", "apt", "app."], ["bât.", "bâtiment", "bat"], ["étage", "etage"], ["bureau"], ["porte"]],
+    "es": [["piso"], ["depto.", "dpto.", "departamento"], ["oficina", "of."], ["local"], ["puerta", "pta."], ["interior", "int."]],
+    "pt": [["apto", "apto.", "apartamento", "ap"], ["sala"], ["bloco", "bl"], ["casa"], ["loja"], ["andar"], ["lote"]],
+    "it": [["interno", "int."], ["scala", "sc."], ["piano"]],
+    "nl": [["bus"], ["app."]],
+    "ru": [["кв.", "квартира", "кв"], ["офис", "оф."], ["корп.", "корпус"], ["стр."]],
+    "uk": [["кв.", "квартира"], ["офіс"]],
+    "pl": [["m.", "lok.", "lokal"]],
+    "cs": [["byt"]],
+    "sv": [["lgh", "lägenhet"]],
+    "fi": [["as.", "asunto"]],
+    "nb": [["leilighet", "h"]],
+    "da": [["lejl.", "lejlighed"], ["sal"]],
+}
+
+
+@functools.cache
+def unit_words(lang):
+    if lang in COMMON_UNIT_WORDS:
+        return COMMON_UNIT_WORDS[lang]
+    return [g[:2] for g in lp_groups(lang, "unit_types_numbered")[:4]]
+
+
+@functools.cache
+def country_names(cc):
+    from babel import Locale
+    names = []
+    for lang in country_langs().get(cc, []) + ["en"]:
+        try:
+            n = Locale.parse(lang).territories.get(cc)
+        except Exception:  # noqa: BLE001 - unknown locale
+            n = None
+        if n and n not in names:
+            names.append(n)
+    extra = {"US": ["USA", "US", "U.S.A.", "United States of America"], "GB": ["UK", "U.K.", "England", "Great Britain"],
+             "AE": ["UAE"], "KR": ["South Korea"], "DE": ["BRD"], "NL": ["Holland"]}
+    return names, extra.get(cc, []) + [cc]
+
+
+# --------------------------------------------------------------------------- cleaning
+
+def fix_mojibake(s):
+    if not MOJIBAKE_RE.search(s):
+        return s
+    try:
+        t = s.encode("latin1").decode("utf-8")
+        if t != s:
+            return t
+    except (UnicodeEncodeError, UnicodeDecodeError):
+        pass
+    for enc in ("cp1253", "cp1251"):
+        try:
+            t = s.encode("latin1").decode(enc)
+        except (UnicodeEncodeError, UnicodeDecodeError):
+            continue
+        if any("Ͱ" <= c <= "ӿ" for c in t):
+            return t
+    return s
+
+
+def clean_value(s):
+    if not s:
+        return ""
+    s = unicodedata.normalize("NFC", str(s))
+    s = fix_mojibake(s)
+    s = s.replace(" ", " ").replace("\t", " ").replace("\n", " ")
+    return re.sub(r"\s+", " ", s).strip(" ,;")
+
+
+NO_NUMBER = {"sn", "s/n", "s.n.", "0", "sin numero", "sin número", "-", "n/a", "na"}
+
+
+def clean_record(rec):
+    cc = rec.get("country", "")
+    out = {k: clean_value(rec.get(k, "")) for k in COMPONENT_VAR if k != "country"}
+    if out["house_number"].lower() in NO_NUMBER:
+        out["house_number"] = ""
+    if cc in ("DE", "AT") and ", " in out["city"]:
+        out["city"] = out["city"].split(", ")[0]
+    for k in ("district", "region"):
+        if out[k] and out[k].lower() == out["city"].lower():
+            out[k] = ""
+    if out["unit"] and out["unit"] == out["house_number"]:
+        out["unit"] = ""
+    return out
+
+
+# --------------------------------------------------------------------------- augmentation helpers
+
+def match_case(src, word):
+    if src.isupper() and len(src) > 1:
+        return word.upper()
+    if src[:1].isupper():
+        return word[:1].upper() + word[1:]
+    return word
+
+
+def toggle_abbreviations(street, langs, rng, p=0.5):
+    m = abbrev_map(tuple(langs))
+    if not m:
+        return street
+    out = []
+    for tok in WORD_RE.findall(street):
+        base = tok.rstrip(".").lower()
+        alts = m.get(base)
+        if alts and rng.random() < p:
+            new = rng.choice(alts[:3])  # later entries are mostly misspellings
+            if new != alts[0] and rng.random() < 0.25 and not new.endswith("."):
+                new += "."
+            out.append(match_case(tok, new))
+        else:
+            out.append(tok)
+    s = "".join(out)
+    if "de" in langs and rng.random() < 0.4:  # German compound street suffix
+        s = re.sub(r"(?i)stra(ß|ss)e\b", lambda mm: rng.choice(["str.", "straße", "strasse", "str"]), s)
+    return s
+
+
+def recase_value(v, rng):
+    if v.isupper() and len(v) > 3 and rng.random() < 0.6:
+        return re.sub(r"\b(Nw|Ne|Sw|Se|Ii|Iii|Iv)\b", lambda m: m.group(0).upper(), v.title())
+    return v
+
+
+def typo(v, rng):
+    if len(v) < 5:
+        return v
+    i = rng.randrange(1, len(v) - 1)
+    op = rng.random()
+    if op < 0.4:
+        return v[:i] + v[i + 1:]
+    if op < 0.7:
+        return v[:i] + v[i + 1] + v[i] + v[i + 2:]
+    return v[:i] + v[i] + v[i:]
+
+
+def format_region(region, cc, rng):
+    sc = state_codes().get(cc)
+    if not sc or not region:
+        return region
+    by_code, by_name = sc
+    if region.upper() in by_code and rng.random() < 0.3:
+        return rng.choice(by_code[region.upper()])
+    code = by_name.get(region.lower())
+    if code and rng.random() < (0.75 if cc in ("US", "CA", "AU", "BR", "MX") else 0.35):
+        return code
+    return region
+
+
+def format_postcode(pc, cc, rng):
+    if cc in ("NL",) and re.fullmatch(r"\d{4}\s?[A-Za-z]{2}", pc):
+        d, l = pc[:4], pc[-2:]
+        return d + rng.choice([" ", ""]) + l
+    if cc in ("CA", "GB") and " " in pc and rng.random() < 0.2:
+        return pc.replace(" ", "")
+    if cc == "BR" and re.fullmatch(r"\d{5}-?\d{3}", pc) and rng.random() < 0.3:
+        return pc.replace("-", "")
+    if cc == "JP" and rng.random() < 0.4:
+        digits = pc.replace("-", "")
+        if len(digits) == 7:
+            return rng.choice(["〒", "〒 ", ""]) + digits[:3] + "-" + digits[3:]
+    if cc == "US" and re.fullmatch(r"\d{5}", pc) and rng.random() < 0.05:
+        return pc + "-" + f"{rng.randrange(10000):04d}"
+    return pc
+
+
+def make_unit(unit, cc, langs, cjk, rng):
+    if cjk:
+        if not unit:
+            unit = str(rng.choice([rng.randrange(101, 1210), rng.randrange(1, 30)]))
+        suffix = {"JP": ["号室", "号", ""], "CN": ["室", "号", ""], "TW": ["樓", "室", ""], "KR": ["호", ""]}.get(cc, [""])
+        return unit + rng.choice(suffix) if unit.isdigit() else unit
+    if not unit:
+        r = rng.random()
+        unit = (str(rng.randrange(1, 40)) if r < 0.4 else str(rng.randrange(100, 2400)) if r < 0.8
+                else f"{rng.randrange(1, 20)}{rng.choice('ABCDEFGH')}" if r < 0.9 else rng.choice("ABCDEFGH"))
+    if not re.fullmatch(r"[\w\-/]{1,6}", unit):
+        return unit  # already has a type word, e.g. "APT 4" or "Suite 200"
+    r = rng.random()
+    if r < 0.15 and cc in ("US", "CA"):
+        return "#" + unit
+    words = []
+    for lang in langs:
+        words.extend(unit_words(lang))
+    if r < 0.85 and words:
+        w = rng.choice(rng.choice(words))
+        w = rng.choice([w, w.title(), w.upper()]) if w.isascii() else w
+        if len(w) <= 4 and w.isalpha() and rng.random() < 0.2:
+            w += "."
+        return f"{w} {unit}"
+    return unit
+
+
+# --------------------------------------------------------------------------- template rendering
+
+def pick_template(cc, cjk, has_road):
+    if cjk and cc in CJK_TEMPLATES:
+        return CJK_TEMPLATES[cc]
+    t = templates()
+    key = cc
+    if not cjk and f"{cc}_en" in t:
+        key = f"{cc}_en"
+    if key not in t:
+        key = "default"
+    entry = t[key]
+    seen = 0
+    while "use_country" in entry and seen < 5:
+        entry = t.get(entry["use_country"], t["default"])
+        seen += 1
+    tmpl = entry.get("address_template") or t["default"]["address_template"]
+    if not has_road and entry.get("fallback_template"):
+        tmpl = entry["fallback_template"]
+    return tmpl
+
+
+def fill(tmpl, values):
+    def first(m):
+        for alt in m.group(1).split("||"):
+            r = VAR.sub(lambda v: values.get(v.group(1), ""), alt).strip()
+            if r:
+                return r
+        return ""
+    t = SEC.sub(first, tmpl)
+    return VAR.sub(lambda v: values.get(v.group(1), ""), t)
+
+
+def clean_lines(text):
+    lines, seen_ph = [], set()
+    for line in text.split("\n"):
+        # drop repeated placeholders (a var reachable through two #first sections)
+        chars = []
+        for c in line:
+            if PH_BASE <= ord(c) < PH_BASE + 64:
+                if c in seen_ph:
+                    continue
+                seen_ph.add(c)
+            chars.append(c)
+        line = "".join(chars)
+        line = re.sub(r"[ \t]+", " ", line)
+        line = re.sub(r"\s*,(\s*,)+", ",", line)
+        line = re.sub(r"\s+,", ",", line)
+        line = re.sub(r"^[\s,\-]+|[\s,\-]+$", "", line)
+        line = re.sub(r"\s+-\s*$", "", line)
+        if line:
+            lines.append(line)
+    return lines
+
+
+# --------------------------------------------------------------------------- main entry point
+
+class Renderer:
+    def __init__(self, names_by_country=None, seed=None):
+        self.rng = random.Random(seed)
+        self.names = names_by_country or {}
+
+    def render(self, rec):
+        rng = self.rng
+        cc = (rec.get("country") or "").upper()
+        comps = clean_record(rec)
+        langs = country_langs().get(cc, ["en"])
+        cjk = bool(CJK_RE.search(comps["street"] + comps["city"] + comps["region"]))
+
+        self._drop_components(comps, cc, rng)
+        if not any(comps.values()):
+            return None
+
+        # value-level augmentation
+        if comps["street"]:
+            comps["street"] = toggle_abbreviations(recase_value(comps["street"], rng), langs, rng)
+        for k in ("city", "district", "name"):
+            comps[k] = recase_value(comps[k], rng)
+        comps["region"] = format_region(recase_value(comps["region"], rng), cc, rng)
+        comps["postcode"] = format_postcode(comps["postcode"], cc, rng)
+        if comps["unit"] or (comps["street"] and rng.random() < (0.15 if cc == "US" else 0.07)):
+            comps["unit"] = make_unit(comps["unit"], cc, langs, cjk, rng)
+        if cjk and comps["house_number"].isdigit() and cc in ("HK", "TW", "MO", "CN") and rng.random() < 0.5:
+            comps["house_number"] += "号" if cc == "CN" else "號"
+        if comps.get("country"):
+            comps["country"] = self._country_name(cc, rng)
+        if rng.random() < 0.04:
+            keys = [k for k in ("street", "city", "district", "region", "name") if len(comps[k]) > 4]
+            if keys:
+                k = rng.choice(keys)
+                comps[k] = typo(comps[k], rng)
+
+        segments = self._layout(comps, cc, cjk, rng)
+        if not segments:
+            return None
+        segments = self._style(segments, cc, cjk, rng)
+        return assemble(segments)
+
+    def _drop_components(self, c, cc, rng):
+        if rng.random() < 0.06 and (c["city"] or c["postcode"] or c["region"]):
+            c["house_number"] = c["street"] = c["unit"] = ""     # admin-only query
+        elif rng.random() < 0.05 and c["street"]:
+            for k in ("district", "city", "region", "postcode"):  # street-only query
+                c[k] = ""
+        if rng.random() > (0.1 if cc in COUNTY_LIKE else 0.45):
+            c["district"] = ""
+        if rng.random() > 0.65:
+            c["postcode"] = ""
+        if rng.random() > 0.7:
+            c["region"] = ""
+        if rng.random() > 0.92:
+            c["city"] = ""
+        if rng.random() > 0.97:
+            c["house_number"] = ""
+        c["country"] = "x" if rng.random() < 0.15 else ""
+        names = self.names.get(cc)
+        if not c["name"] and names and rng.random() < 0.06:
+            c["name"] = rng.choice(names)
+        elif c["name"] and rng.random() < 0.5:
+            c["name"] = ""
+
+    def _country_name(self, cc, rng):
+        names, extra = country_names(cc)
+        r = rng.random()
+        if r < 0.85 or not extra:
+            return rng.choice(names) if names else cc
+        return rng.choice(extra)
+
+    def _layout(self, comps, cc, cjk, rng):
+        tmpl = pick_template(cc, cjk, bool(comps["street"]))
+        values, ph_label = {}, {}
+        for i, (label, var) in enumerate(COMPONENT_VAR.items()):
+            if not comps.get(label) or label == "unit":
+                continue
+            v = var
+            if label == "district" and cc in COUNTY_LIKE and not cjk and "{{{county}}}" in tmpl:
+                v = "county"
+            ph = chr(PH_BASE + i)
+            values[v] = ph
+            ph_label[ph] = label
+        lines = clean_lines(fill(tmpl, values))
+        # place the unit (templates don't have one, except our CJK ones)
+        if comps.get("unit"):
+            ph = chr(PH_BASE + 63)
+            ph_label[ph] = "unit"
+            road_ph = next((p for p, l in ph_label.items() if l == "street"), None)
+            num_ph = next((p for p, l in ph_label.items() if l == "house_number"), None)
+            anchor = [i for i, ln in enumerate(lines) if road_ph and road_ph in ln or num_ph and num_ph in ln]
+            if cjk and anchor:
+                lines[anchor[0]] = lines[anchor[0]] + " " + ph
+            elif anchor:
+                i = anchor[0]
+                if cc in ("AU", "NZ") and num_ph and rng.random() < 0.35 and lines[i].startswith(num_ph):
+                    lines[i] = ph + "/" + lines[i]
+                elif rng.random() < 0.2 and cc not in ("US",):
+                    lines.insert(i, ph)
+                else:
+                    lines[i] = lines[i] + rng.choice([" ", ", ", ", "]) + ph
+            else:
+                lines.insert(0, ph)
+        # expand into segments
+        segs = []
+        for li, line in enumerate(lines):
+            if li:
+                segs.append(["\n", None])
+            buf = ""
+            for ch in line:
+                if ch in ph_label:
+                    if buf:
+                        segs.append([buf, None])
+                        buf = ""
+                    segs.append([comps[ph_label[ch]], ph_label[ch]])
+                else:
+                    buf += ch
+            if buf:
+                segs.append([buf, None])
+        return segs
+
+    def _style(self, segs, cc, cjk, rng):
+        # line separators
+        r = rng.random()
+        line_sep = ", " if r < 0.7 else " " if r < 0.85 else " - " if r < 0.88 else "; " if r < 0.9 else ","
+        drop_commas = rng.random() < 0.15
+        nospace = cjk and rng.random() < CJK_NOSPACE_P.get(cc, 0)
+        for s in segs:
+            if s[1] is not None:
+                continue
+            t = s[0].replace("\n", line_sep)
+            if drop_commas:
+                t = t.replace(",", " ")
+            if nospace:
+                t = t.strip() if t.strip() else ""
+                t = t.replace(", ", "").replace(",", "")
+            s[0] = re.sub(r"\s+", " ", t)
+        # whole-string casing
+        r = rng.random()
+        if r < 0.1:
+            segs = [[s.lower(), l] for s, l in segs]
+        elif r < 0.16:
+            segs = [[s.upper(), l] for s, l in segs]
+        # occasional trailing/leading noise
+        if rng.random() < 0.03:
+            segs.append([rng.choice([".", ",", " "]), None])
+        return segs
+
+
+def assemble(segs):
+    text, spans, pos = [], [], 0
+    for s, label in segs:
+        if not s:
+            continue
+        if label is not None:
+            spans.append((pos, pos + len(s), label))
+        text.append(s)
+        pos += len(s)
+    text = "".join(text)
+    if not spans:
+        return None
+    return text, spans
+
+
+if __name__ == "__main__":
+    r = Renderer(seed=0, names_by_country={"US": ["Starbucks", "Joe's Diner"]})
+    samples = [
+        {"country": "US", "house_number": "1600", "street": "PENNSYLVANIA AVE NW", "city": "Washington", "region": "District of Columbia", "postcode": "20500", "district": "District of Columbia"},
+        {"country": "DE", "house_number": "230", "street": "Saarbrückener Straße", "city": "Braunschweig, Stadt", "postcode": "38116", "region": "Niedersachsen"},
+        {"country": "JP", "house_number": "315", "street": "大野町", "city": "松江市", "region": "島根県", "postcode": "6900262"},
+        {"country": "BR", "house_number": "74", "street": "RUA PERIMETRAL", "city": "Araguaína", "district": "Centro", "region": "TO", "postcode": "77823-380"},
+        {"country": "KR", "house_number": "33-1", "street": "봉황로", "city": "경주시", "district": "노서동", "region": "경상북도", "postcode": "38155"},
+        {"country": "GR", "house_number": "13", "street": "ÄÇÌÇÔÑÉÏÕ & ÊÁÑÁÏËÇ"},
+        {"country": "FR", "house_number": "12a", "street": "Rue des Rosiers", "city": "Abbecourt", "postcode": "60430"},
+        {"country": "AU", "house_number": "12", "street": "Haugh Street", "city": "LOVELY BANKS", "region": "VIC", "postcode": "3213", "unit": "4"},
+        {"country": "TW", "house_number": "232號", "street": "溪心路", "city": "丸山村", "district": "冬山鄉"},
+    ]
+    for rec in samples:
+        for _ in range(3):
+            out = r.render(rec)
+            if out:
+                text, spans = out
+                print(repr(text), " | ", " ".join(f"{l}={text[a:b]!r}" for a, b, l in spans))
