@@ -20,7 +20,7 @@ sys.path.insert(0, os.path.dirname(__file__))
 
 from addressparser.labels import LABELS  # noqa: E402
 from addressparser.parser import AddressParser  # noqa: E402
-from train import load_split  # noqa: E402
+from train import load_split, load_stratified  # noqa: E402
 
 ROOT = os.path.join(os.path.dirname(__file__), "..")
 
@@ -90,6 +90,8 @@ class Scorer:
             print(f"   {lab:14s} {p:6.3f} {r:6.3f} {f:6.3f} {tp + fn:8d}")
         if per_country:
             rows = sorted(self.by_cc.items(), key=lambda kv: -kv[1][1])
+            macro = sum(a / b for _, (a, b) in rows) / max(len(rows), 1)
+            print(f"   macro-avg exact over {len(rows)} countries: {macro:.3f}")
             print("   per country (exact):", ", ".join(f"{cc} {a / b:.2f}" for cc, (a, b) in rows if b >= 50))
 
 
@@ -151,6 +153,7 @@ def main():
     ap.add_argument("--engine", default="ours", choices=["ours", "libpostal"])
     ap.add_argument("--device", default="cpu")
     ap.add_argument("--limit", type=int, default=20000)
+    ap.add_argument("--per-country", type=int, default=300)
     ap.add_argument("--show-errors", type=int, default=0)
     ap.add_argument("--splits", default="test,atp_real_test")
     ap.add_argument("--gold", default=os.path.join(ROOT, "tests", "gold.jsonl"))
@@ -170,7 +173,7 @@ def main():
     s.report(f"{engine.name} gold")
 
     for split in [x for x in args.splits.split(",") if x]:
-        rows = load_split(split, args.limit)
+        rows = load_stratified(split, args.per_country) if split == "test" else load_split(split, args.limit)
         if not rows["text"]:
             continue
         preds, rate = run(engine, rows["text"])

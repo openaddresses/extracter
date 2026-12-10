@@ -55,6 +55,20 @@ def load_split(split, limit=None, columns=("text", "tags", "country"), data=None
     return rows
 
 
+def load_stratified(split, per_country=300, seed=0, data=None):
+    """Up to `per_country` random rows per country, so evals cover every country."""
+    rows = load_split(split, data=data)
+    by = collections.defaultdict(list)
+    for i, cc in enumerate(rows["country"]):
+        by[cc].append(i)
+    rng = random.Random(seed)
+    keep = []
+    for cc in sorted(by):
+        idx = by[cc]
+        keep.extend(rng.sample(idx, min(per_country, len(idx))))
+    return {c: [v[i] for i in keep] for c, v in rows.items()}
+
+
 def build_vocab(texts, min_count=10, max_size=12000):
     cnt = collections.Counter()
     for t in texts:
@@ -126,7 +140,7 @@ def main():
     ap.add_argument("--emb", type=int, default=96)
     ap.add_argument("--conv", type=int, default=192)
     ap.add_argument("--arch", default="transformer", choices=["lstm", "transformer"])
-    ap.add_argument("--layers", type=int, default=4)
+    ap.add_argument("--layers", type=int, help="default: 2 for lstm, 4 for transformer")
     ap.add_argument("--pack", action="store_true", help="pack sequences for the LSTM (slow on MPS)")
     ap.add_argument("--no-amp", action="store_true", help="disable bf16 autocast")
     ap.add_argument("--train-limit", type=int)
@@ -145,16 +159,19 @@ def main():
     t0 = time.time()
     train = load_split("train", args.train_limit)
     real = load_split("atp_real_train")
-    test = load_split("test", 30000)
+    test = load_stratified("test", 300)
     real_test = load_split("atp_real_test", 30000)
     print(f"loaded train={len(train['text']):,} real={len(real['text']):,} test={len(test['text']):,} "
           f"real_test={len(real_test['text']):,} in {time.time() - t0:.0f}s", flush=True)
 
-    vocab = build_vocab(train["text"][:3_000_000] + real["text"])
+    sample = rng.sample(range(len(train["text"])), min(3_000_000, len(train["text"])))
+    vocab = build_vocab([train["text"][i] for i in sample] + real["text"], min_count=5)
     with open(os.path.join(out, "vocab.json"), "w", encoding="utf-8") as f:
         f.write(vocab.to_json())
     print(f"vocab {len(vocab)}", flush=True)
 
+    if args.layers is None:
+        args.layers = 2 if args.arch == "lstm" else 4
     model = Tagger(len(vocab), emb=args.emb, conv=args.conv, hidden=args.hidden, arch=args.arch,
                    layers=args.layers).to(args.device)
     nparams = sum(p.numel() for p in model.parameters())
