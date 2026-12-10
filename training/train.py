@@ -14,6 +14,7 @@ import random
 import sys
 import time
 
+import pyarrow as pa
 import pyarrow.parquet as pq
 import torch
 from torch import nn
@@ -41,15 +42,38 @@ def tag_ids(tags):
     return out
 
 
+class ArrowColumn:
+    """List-like view of a string column that stays in Arrow memory (a Python
+    list of 20M+ strings costs several times more RAM)."""
+
+    def __init__(self, chunks):
+        self.arr = pa.concat_arrays(chunks) if chunks else pa.array([], pa.large_string())
+
+    def __len__(self):
+        return len(self.arr)
+
+    def __getitem__(self, i):
+        if isinstance(i, slice):
+            return self.arr[i].to_pylist()
+        return self.arr[i].as_py()
+
+    def __iter__(self):
+        for chunk_start in range(0, len(self.arr), 65536):
+            yield from self.arr[chunk_start: chunk_start + 65536].to_pylist()
+
+
 def load_split(split, limit=None, columns=("text", "tags", "country"), data=None):
     files = sorted(glob.glob(os.path.join(data or os.environ.get("ADDRESSPARSER_DATA", DATA), split, "*.parquet")))
-    rows = {c: [] for c in columns}
+    chunks = {c: [] for c in columns}
+    n = 0
     for f in files:
         t = pq.read_table(f, columns=list(columns))
         for c in columns:
-            rows[c].extend(t.column(c).to_pylist())
-        if limit and len(rows["text"]) >= limit:
+            chunks[c].extend(t.column(c).cast(pa.large_string()).chunks)
+        n += len(t)
+        if limit and n >= limit:
             break
+    rows = {c: ArrowColumn(v) for c, v in chunks.items()}
     if limit:
         rows = {c: v[:limit] for c, v in rows.items()}
     return rows
@@ -59,7 +83,7 @@ def load_stratified(split, per_country=300, seed=0, data=None):
     """Up to `per_country` random rows per country, so evals cover every country."""
     rows = load_split(split, data=data)
     by = collections.defaultdict(list)
-    for i, cc in enumerate(rows["country"]):
+    for i, cc in enumerate(rows["country"]):  # streams; fine for the test split
         by[cc].append(i)
     rng = random.Random(seed)
     keep = []
@@ -165,7 +189,7 @@ def main():
           f"real_test={len(real_test['text']):,} in {time.time() - t0:.0f}s", flush=True)
 
     sample = rng.sample(range(len(train["text"])), min(3_000_000, len(train["text"])))
-    vocab = build_vocab([train["text"][i] for i in sample] + real["text"], min_count=5)
+    vocab = build_vocab([train["text"][i] for i in sample] + list(real["text"]), min_count=5)
     with open(os.path.join(out, "vocab.json"), "w", encoding="utf-8") as f:
         f.write(vocab.to_json())
     print(f"vocab {len(vocab)}", flush=True)
