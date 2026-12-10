@@ -85,3 +85,10 @@ Three test sets:
 - real `addr:full` strings from held-out ATP spiders
 
 Matching ignores case, spacing and punctuation, because libpostal normalizes its output.
+
+## Browser playground
+
+`web/` holds an interactive page that runs the parser in the browser: the Rust runtime
+compiled to WebAssembly with a 4-bit copy of the model embedded, in one self-contained
+HTML file. `web/build.sh` builds it into `web/dist/index.html`; `web/publish_pages.sh`
+builds it and pushes it to the `gh-pages` branch for GitHub Pages.
