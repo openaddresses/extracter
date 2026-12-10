@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Build the browser playground: the Rust parser (wasm) and the model as base64 strings in .js
-# files. The artifact host blocks fetch() of a page's own files, but loads them as scripts.
+# Build the browser playground as one self-contained page, web/dist/index.html: the Rust
+# parser compiled to wasm and a 4-bit copy of the model are embedded as base64 (the
+# artifact host serves the page but not files it fetches or loads by script tag).
 # Usage: web/build.sh [checkpoints/tok-v3/model.bin]
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -9,21 +10,14 @@ MODEL=${1:-checkpoints/tok-v3/model.bin}
 TC=$(dirname "$(rustup which rustc)")
 rustup target add wasm32-unknown-unknown >/dev/null
 (cd rust && PATH="$TC:$PATH" RUSTC="$TC/rustc" cargo build --release --target wasm32-unknown-unknown --lib)
-cp rust/target/wasm32-unknown-unknown/release/addressparser.wasm web/
-rm -f web/model-*.txt web/model-*.js web/model.json web/model.bin web/parser.js
-python3 - "$MODEL" <<'PY'
-import base64, json, sys
-# each file sets one global: the page loads them with <script> tags (its own files can't be fetch()ed)
-data = open(sys.argv[1], "rb").read()
-step = 3 * 1024 * 1024  # bytes per chunk before base64
-n = (len(data) + step - 1) // step
-for i in range(n):
-    b64 = base64.b64encode(data[i * step:(i + 1) * step]).decode()
-    open(f"web/model-{i:02d}.js", "w").write(f"(self.AP_MODEL=self.AP_MODEL||[])[{i}]={json.dumps(b64)};\n")
-wasm = base64.b64encode(open("web/addressparser.wasm", "rb").read()).decode()
-open("web/parser.js", "w").write(
-    f"self.AP_WASM={json.dumps(wasm)};\nself.AP_MODEL_INFO={json.dumps({'bytes': len(data), 'chunks': n})};\n")
-print(f"{n} chunks, {len(data):,} bytes")
+mkdir -p web/dist
+python3 web/pack_model.py "$MODEL" web/dist/model_q4.bin web/dist/model.pack.gz 4
+python3 - <<'PY'
+import base64
+page = open("web/index.html", encoding="utf-8").read()
+wasm = base64.b64encode(open("rust/target/wasm32-unknown-unknown/release/addressparser.wasm", "rb").read()).decode()
+model = base64.b64encode(open("web/dist/model.pack.gz", "rb").read()).decode()
+page = page.replace("@@WASM@@", wasm).replace("@@MODEL@@", model)
+open("web/dist/index.html", "w", encoding="utf-8").write(page)
+print(f"web/dist/index.html: {len(page.encode()) / 2**20:.2f} MiB")
 PY
-rm web/addressparser.wasm
-ls -la web

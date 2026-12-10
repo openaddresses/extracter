@@ -95,7 +95,7 @@ footer a{color:var(--air)}
     <p>The OpenAddresses token model, compiled to WebAssembly and running in this tab. Type any address; nothing leaves your browser.</p>
    </div>
    <div class="facts">
-    <div class="fact"><b id="f-size">18.3 MB</b><span>model download</span></div>
+    <div class="fact"><b id="f-size">8.8 MB</b><span>4-bit model</span></div>
     <div class="fact"><b id="f-lat">…</b><span>per parse, this browser</span></div>
    </div>
   </div>
@@ -142,9 +142,11 @@ footer a{color:var(--air)}
 </section>
 
 <footer class="band" style="padding-top:0">
- <div class="wrap">Token tagger trained on OpenAddresses and All the Places data: hashed token features, four dilated convolution layers, int8 embeddings. The same Rust code runs natively at about 50 µs per address; browsers add WebAssembly and JSON overhead.</div>
+ <div class="wrap">Token tagger trained on OpenAddresses and All the Places data: hashed token features, four dilated convolution layers. This page carries a 4-bit copy of the embeddings (the native build uses int8; accuracy is within 0.1 point on held-out data). The same Rust code runs natively at about 50 µs per address; browsers add WebAssembly and JSON overhead.</div>
 </footer>
 
+<script type="application/octet-stream" id="wasm-b64">@@WASM@@</script>
+<script type="application/octet-stream" id="model-b64">@@MODEL@@</script>
 <script>
 {
 const LABELS = ["name","house_number","street","unit","district","city","region","postcode","country"];
@@ -304,34 +306,45 @@ $("copyb").addEventListener("click", async () => {
   catch (e) { $("bstat").textContent = "Copy was blocked by the browser"; }
 });
 
-// The host blocks fetch() of the page's own files but serves them to <script> tags, so
-// web/build.sh ships the wasm and the model as base64 strings in .js files.
-function loadScript(src) {
-  return new Promise((ok, fail) => {
-    const el = document.createElement("script");
-    el.src = src; el.async = true;
-    el.onload = ok; el.onerror = () => fail(new Error(`${src} did not load`));
-    document.head.appendChild(el);
-  });
+// The parser (wasm) and a 4-bit model are embedded below as base64 in non-executing
+// <script type="application/octet-stream"> blocks (web/build.sh fills them in), so the
+// page is one self-contained file.
+function b64(id) {
+  const s = document.getElementById(id).textContent.trim(), bin = atob(s), out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
 }
-const b64bytes = (b64, out, off) => { const bin = atob(b64); for (let i = 0; i < bin.length; i++) out[off + i] = bin.charCodeAt(i); return bin.length; };
+async function gunzip(bytes) {
+  return new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer());
+}
+// rebuild an ordinary model.bin from the packed form (see web/pack_model.py)
+function unpack(p) {
+  const dv = new DataView(p.buffer, p.byteOffset), mlen = dv.getUint32(0, true);
+  const meta = JSON.parse(dec.decode(p.subarray(4, 4 + mlen))), body = p.subarray(4 + mlen);
+  const out = new Uint8Array(meta.total), qo = meta.q_offset, n = meta.q_len;
+  out.set(body.subarray(0, qo), 0);
+  let rest;
+  if (meta.nibbles) {
+    const q = body.subarray(qo, qo + n / 2), d = new Int8Array(out.buffer, qo, n);
+    for (let i = 0; i < n / 2; i++) { const b = q[i]; d[2 * i] = (b & 15) - 8; d[2 * i + 1] = (b >> 4) - 8; }
+    rest = body.subarray(qo + n / 2);
+  } else {
+    out.set(body.subarray(qo, qo + n), qo);
+    rest = body.subarray(qo + n);
+  }
+  out.set(rest, qo + n);
+  return out;
+}
 
 (async () => {
   try {
     const mb = n => (n / 1e6).toFixed(1);
-    await loadScript("parser.js");
-    const info = self.AP_MODEL_INFO; let done = 0;
-    const show = () => { $("loading").textContent = `Loading model: ${done} of ${info.chunks} parts (${mb(info.bytes)} MB)…`; };
-    show();
-    await Promise.all(Array.from({length: info.chunks}, (_, i) =>
-      loadScript(`model-${String(i).padStart(2, "0")}.js`).then(() => { done++; show(); })));
-    $("loading").textContent = "Starting parser…";
-    const model = new Uint8Array(info.bytes); let off = 0;
-    for (let i = 0; i < info.chunks; i++) { off += b64bytes(self.AP_MODEL[i], model, off); self.AP_MODEL[i] = null; }
-    if (off !== info.bytes) throw new Error(`model is ${off} bytes, expected ${info.bytes}`);
-    const wasm = new Uint8Array(self.AP_WASM.length * 3 / 4 + 3);
-    const wasmLen = b64bytes(self.AP_WASM, wasm, 0);
-    $("f-size").textContent = `${mb(model.length)} MB`;
+    await new Promise(r => setTimeout(r, 0));  // let the first paint happen
+    const packed = b64("model-b64");
+    $("loading").textContent = "Unpacking model…";
+    const model = unpack(await gunzip(packed));
+    const wasm = b64("wasm-b64"), wasmLen = wasm.length;
+    $("f-size").textContent = `${mb(packed.length)} MB`;
     const {instance} = await WebAssembly.instantiate(wasm.subarray(0, wasmLen), {});
     const x = instance.exports, p = x.ap_alloc(model.length);
     new Uint8Array(x.memory.buffer, p, model.length).set(model);

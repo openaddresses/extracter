@@ -5,6 +5,4 @@ __pycache__/
 .venv/
 checkpoints/
 rust/target/
-web/addressparser.wasm
-web/model-*.js
-web/parser.js
+web/dist/
