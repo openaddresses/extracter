@@ -84,10 +84,19 @@ export class AddressParser {
     return m;
   }
 
+  /**
+   * Probability (0..1) that the text contains an address, or null if the model has no
+   * address-score head. Words that are not part of an address are also left out of parse().
+   */
+  addressScore(text) {
+    return this.#raw(text).score ?? null;
+  }
+
   /** Components plus each token's top three tags with probabilities, for debugging. */
   explain(text) {
     const idx = utf16Index(text), r = this.#raw(text);
     return {
+      score: r.score ?? null,
       components: r.components.map(([label, value, s, e]) => ({ label, value, start: idx[s], end: idx[e] })),
       tokens: r.tokens.map(([s, e, top]) => ({
         text: text.slice(idx[s], idx[e]), start: idx[s], end: idx[e],

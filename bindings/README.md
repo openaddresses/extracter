@@ -23,6 +23,27 @@ to each [GitHub release](https://github.com/openaddresses/extracter/releases); t
 | Go | `bindings/go` | cgo over the C interface |
 | Java | `bindings/java` (Java 8+) | JNA over the C interface |
 
+## Is it an address?
+
+Models trained with non-address text (from tok-v4 on) also give an **address score**: the
+probability that a string contains an address at all. Text around an address (greetings,
+phone numbers, opening hours, URLs, order numbers) is left out of the parsed components, so
+`Visit us at 12 Main St, Springfield! Call 555-0100` gives just the street and city.
+
+| Language | Call | Model without a score head |
+|---|---|---|
+| Rust | `parser.address_score(text) -> Option<f32>` | `None` |
+| Python | `parser.address_score(text)`, `parser.has_score` | `None` |
+| JavaScript | `parser.addressScore(text)` (also `explain(text).score`) | `null` |
+| C | `float ap_address_score(p, text, len)` | `-1` |
+| C++ | `parser.address_score(text) -> std::optional<float>` | `std::nullopt` |
+| Go | `score, ok := parser.AddressScore(text)` | `ok == false` |
+| Java | `Float parser.addressScore(text)` | `null` |
+
+A threshold of 0.5 suits most uses; see the precision and recall table in the main README
+to choose a stricter one. Short fragments that are plausible parts of an address (`Paris`,
+`Main Street`, `90210`) score as addresses, because geocoder queries look like that.
+
 ## Switching from libpostal
 
 Each library also offers libpostal's parser interface, so existing code can switch with an

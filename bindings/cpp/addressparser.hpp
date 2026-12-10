@@ -10,6 +10,7 @@
 #pragma once
 
 #include <map>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -75,6 +76,14 @@ class Parser {
             if (!fresh) it->second += " " + c.value;
         }
         return m;
+    }
+
+    // Probability (0..1) that the text contains an address; empty if the model has no
+    // address-score head. Words that are not part of an address are also left out of parse().
+    std::optional<float> address_score(std::string_view text) const {
+        float s = ap_address_score(p_, text.data(), text.size());
+        if (s < 0) return std::nullopt;
+        return s;
     }
 
     static std::string version() { return ap_version(); }

@@ -53,6 +53,11 @@ void ap_parser_free(ap_parser *p);
 
 /* Parse len bytes of UTF-8 (need not be NUL-terminated). Release with ap_result_free. */
 ap_result *ap_parse(const ap_parser *p, const char *text, size_t len);
+
+/* Probability (0..1) that the text contains an address, or -1 if the model has no
+ * address-score head. Words that are not part of an address are also left out of
+ * ap_parse results. */
+float ap_address_score(const ap_parser *p, const char *text, size_t len);
 size_t ap_result_len(const ap_result *r);
 /* Component i in input order; strings stay valid until ap_result_free. */
 ap_component ap_result_get(const ap_result *r, size_t i);

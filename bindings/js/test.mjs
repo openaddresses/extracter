@@ -20,3 +20,10 @@ assert.deepEqual(postal.parser.parse_address("Flat 3, 221B Baker St., London NW1
   { value: "flat 3", component: "unit" }, { value: "221b", component: "house_number" },
   { value: "baker st.", component: "road" }, { value: "london", component: "city" }, { value: "nw1 6xe", component: "postcode" }]);
 console.log("ok node-postal interface");
+
+// address score (only models trained with non-address text have one)
+const sAddr = parser.addressScore("1600 Pennsylvania Ave NW, Washington, DC 20500");
+if (sAddr !== null) {
+  assert.ok(sAddr > 0.5 && parser.addressScore("hello, how are you doing today?") < 0.5);
+  console.log("ok address score");
+}

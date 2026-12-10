@@ -93,6 +93,16 @@ impl PyParser {
     fn labels(&self) -> Vec<&'static str> {
         self.inner.labels().to_vec()
     }
+
+    /// Probability (0..1) that the text contains an address; None if the model has no score head.
+    fn address_score(&self, text: &str) -> Option<f32> {
+        self.inner.address_score(text)
+    }
+
+    #[getter]
+    fn has_score(&self) -> bool {
+        self.inner.has_score()
+    }
 }
 
 /// libpostal-style (value, label) pairs: lowercased values, libpostal label names.

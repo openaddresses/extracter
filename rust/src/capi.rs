@@ -112,6 +112,20 @@ pub unsafe extern "C" fn ap_parse(p: *const ApParser, text: *const c_char, len: 
     Box::into_raw(Box::new(ApResult { comps, labels, values }))
 }
 
+/// Probability (0..1) that `len` bytes of UTF-8 text contain an address, or -1 if the
+/// model has no address-score head (or `p` is NULL).
+///
+/// # Safety
+/// `p` must be a live parser or NULL; `text..text+len` must be readable.
+#[no_mangle]
+pub unsafe extern "C" fn ap_address_score(p: *const ApParser, text: *const c_char, len: usize) -> f32 {
+    if p.is_null() {
+        return -1.0;
+    }
+    let bytes = if text.is_null() { &[][..] } else { std::slice::from_raw_parts(text as *const u8, len) };
+    (*p).0.address_score(&String::from_utf8_lossy(bytes)).unwrap_or(-1.0)
+}
+
 /// Number of components in a result.
 ///
 /// # Safety

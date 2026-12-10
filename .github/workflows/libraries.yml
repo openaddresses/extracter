@@ -158,6 +158,9 @@ jobs:
           assert d["house_number"] == "1600" and d["postcode"] == "20500", d
           r = parse_address("Flat 3, 221B Baker St., London NW1 6XE")
           assert ("baker st.", "road") in r, r
+          if p.has_score:
+              assert p.address_score("1600 Pennsylvania Ave NW, Washington, DC 20500") > 0.5
+              assert p.address_score("hello, how are you doing today?") < 0.5
           print(d, r)
           PY
       - uses: actions/upload-artifact@v4

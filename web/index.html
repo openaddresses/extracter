@@ -107,6 +107,7 @@ footer a{color:var(--air)}
    <div class="facts">
     <div class="fact"><b id="f-size">18.3 MB</b><span>int8 model</span></div>
     <div class="fact"><b id="f-lat">…</b><span>per parse, this browser</span></div>
+    <div class="fact" id="f-score-box" hidden><b id="f-score">…</b><span id="f-score-note">address score</span></div>
    </div>
   </div>
   <div class="env">
@@ -328,7 +329,7 @@ Kemang Raya No. 8, Jakarta Selatan 12730, Indonesia
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const cvar = l => `--c:var(--c-${LABELS.includes(l) ? l : "country"})`;
+const cvar = l => LABELS.includes(l) ? `--c:var(--c-${l})` : "--c:var(--mute)";
 const store = {get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
 let X = null, last = null;
 
@@ -341,7 +342,7 @@ const saved = store.get("ap.q"); if (saved) $("q").value = saved;
 // offsets are JavaScript string indices into the text as typed
 function parse(text) {
   const r = X.explain(text);
-  return {components: r.components.map(c => [c.label, c.value, c.start, c.end]),
+  return {score: r.score, components: r.components.map(c => [c.label, c.value, c.start, c.end]),
           tokens: r.tokens.map(t => [t.start, t.end, t.tags.map(x => [x.tag, x.p])])};
 }
 
@@ -373,11 +374,17 @@ function render() {
     : `<tr><td colspan="2" class="note">No components found.</td></tr>`;
   $("json").textContent = JSON.stringify(r.components.map(([label, value, start, end]) => ({label, value, start, end})), null, 1);
   $("toks").innerHTML = r.tokens.map(([a, b, top]) => {
-    const [tag, p] = top[0], lab = tag === "O" ? "country" : tag.slice(2), alt = top[1];
+    const [tag, p] = top[0], lab = tag === "O" ? "none" : tag.slice(2), alt = top[1];
     return `<div class="w" title="${esc(text.slice(a, b))}">${esc(text.slice(a, b))}</div>
       <div class="bar" style="${cvar(lab)}"><i style="width:${(p * 100).toFixed(1)}%"></i><span>${esc(tag)} ${(p * 100).toFixed(1)}% <em>· ${esc(alt[0])} ${(alt[1] * 100).toFixed(1)}%</em></span></div>`;
   }).join("") || `<span class="note">No tokens.</span>`;
   if (text.trim()) $("f-lat").textContent = `${Math.round(timeIt(text))} µs`;
+  // address score: only models trained with non-address text have one
+  $("f-score-box").hidden = r.score == null;
+  if (r.score != null) {
+    $("f-score").textContent = text.trim() ? `${Math.round(r.score * 100)}%` : "–";
+    $("f-score-note").textContent = !text.trim() ? "address score" : r.score >= 0.5 ? "looks like an address" : "doesn't look like an address";
+  }
 }
 
 function runBatch() {

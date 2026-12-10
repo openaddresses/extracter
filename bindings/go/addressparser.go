@@ -112,6 +112,23 @@ func (p *Parser) Parse(text string) []Component {
 	return out
 }
 
+// AddressScore returns the probability (0..1) that text contains an address. ok is false
+// for models without an address-score head. Words that are not part of an address are
+// also left out of Parse results.
+func (p *Parser) AddressScore(text string) (score float32, ok bool) {
+	if p.p == nil {
+		panic("addressparser: AddressScore on closed Parser")
+	}
+	var ctext *C.char
+	if len(text) > 0 {
+		ctext = (*C.char)(unsafe.Pointer(unsafe.StringData(text)))
+	}
+	s := float32(C.ap_address_score(p.p, ctext, C.size_t(len(text))))
+	runtime.KeepAlive(text)
+	runtime.KeepAlive(p)
+	return s, s >= 0
+}
+
 // ParseMap returns label -> value. A repeated label's values are joined with a space.
 func (p *Parser) ParseMap(text string) map[string]string {
 	m := map[string]string{}

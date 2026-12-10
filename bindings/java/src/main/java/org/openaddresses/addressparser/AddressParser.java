@@ -39,6 +39,7 @@ public final class AddressParser implements AutoCloseable {
         Pointer ap_parser_from_bytes(byte[] data, long len, PointerByReference err);
         void ap_parser_free(Pointer p);
         Pointer ap_parse(Pointer p, Pointer text, long len);
+        float ap_address_score(Pointer p, Pointer text, long len);
         long ap_result_len(Pointer r);
         ApComponent.ByValue ap_result_get(Pointer r, long i);
         void ap_result_free(Pointer r);
@@ -112,6 +113,23 @@ public final class AddressParser implements AutoCloseable {
         } finally {
             Lib.INSTANCE.ap_result_free(r);
         }
+    }
+
+    /**
+     * Probability (0..1) that the text contains an address, or null if the model has no
+     * address-score head. Words that are not part of an address are also left out of parse().
+     */
+    public Float addressScore(String text) {
+        Pointer h;
+        synchronized (this) {
+            if (handle == null) throw new IllegalStateException("AddressParser is closed");
+            h = handle;
+        }
+        byte[] utf8 = text.getBytes(StandardCharsets.UTF_8);
+        Memory buf = new Memory(Math.max(1, utf8.length));
+        buf.write(0, utf8, 0, utf8.length);
+        float s = Lib.INSTANCE.ap_address_score(h, buf, utf8.length);
+        return s < 0 ? null : s;
     }
 
     /** label to value, in input order; a repeated label's values are joined with a space. */

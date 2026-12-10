@@ -42,12 +42,17 @@ pub struct Model {
     out_w: Vec<f32>, // [conv][tags]
     out_b: Vec<f32>,
     n_tags: usize,
+    /// optional "contains an address" head over [mean; max] of the final token states
+    score_w: Option<Vec<f32>>, // [2 * conv]
+    score_b: f32,
 }
 
 #[derive(Default)]
 pub struct Work {
     #[allow(dead_code)]
     pub(crate) logits: Vec<f32>,
+    /// address score (probability) from the last forward pass; None if the model has no score head
+    pub(crate) score: Option<f32>,
     e: Vec<f32>,
     x: Vec<f32>,
     y: Vec<f32>,
@@ -118,7 +123,15 @@ impl Model {
             expect(&format!("norm{i}.w"), &[conv])?;
         }
         expect("out.w", &[conv, out_b.len()])?;
+        let (score_w, score_b) = if t.contains_key("score.w") {
+            expect("score.w", &[2 * conv])?;
+            (Some(f32s("score.w")?), f32s("score.b")?.first().copied().unwrap_or(0.0))
+        } else {
+            (None, 0.0)
+        };
         Ok(Model {
+            score_w,
+            score_b,
             emb_q,
             emb_scale: f32s("emb.scale")?,
             norm0_w: f32s("emb_norm.w")?,
@@ -209,6 +222,25 @@ impl Model {
             }
             tags.push(best);
         }
+
+        // address score: sigmoid(w · [mean_t x; max_t x] + b)
+        w.score = self.score_w.as_ref().map(|sw| {
+            let mut z = self.score_b;
+            for j in 0..c {
+                let (mut sum, mut mx) = (0.0f32, f32::NEG_INFINITY);
+                for t in 0..n {
+                    let v = w.x[t * c + j];
+                    sum += v;
+                    mx = mx.max(v);
+                }
+                z += sw[j] * sum / n as f32 + sw[c + j] * mx;
+            }
+            1.0 / (1.0 + (-z).exp())
+        });
+    }
+
+    pub fn has_score(&self) -> bool {
+        self.score_w.is_some()
     }
 }
 

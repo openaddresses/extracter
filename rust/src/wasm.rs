@@ -118,7 +118,7 @@ pub unsafe extern "C" fn ap_parse(p: *const u8, n: usize) -> usize {
                 serde_json::json!([a, b, top])
             })
             .collect();
-        serde_json::json!({ "components": comps, "tokens": toks }).to_string()
+        serde_json::json!({ "components": comps, "tokens": toks, "score": scratch.work.score }).to_string()
     });
     set_out(json)
 }

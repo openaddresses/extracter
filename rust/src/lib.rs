@@ -436,6 +436,7 @@ impl Parser {
         tokenize(&s.chars, &mut s.toks);
         if s.toks.is_empty() {
             s.spans.clear();
+            s.work.score = self.model.has_score().then_some(0.0);
             return 0;
         }
         let fc = FeatureConfig {
@@ -495,6 +496,25 @@ impl Parser {
         let mut s = Scratch::default();
         self.parse_with(text, &mut s)
     }
+
+    /// Whether this model has an address-score head (models trained with negatives).
+    pub fn has_score(&self) -> bool {
+        self.model.has_score()
+    }
+
+    /// Probability (0..1) that `text` contains an address, or None for models without a score head.
+    /// Text that is not part of an address is also left out of `parse` results.
+    pub fn address_score(&self, text: &str) -> Option<f32> {
+        let mut s = Scratch::default();
+        self.parse_spans(text, &mut s);
+        s.work.score
+    }
+
+    /// Components and address score from one pass.
+    pub fn parse_scored_with(&self, text: &str, s: &mut Scratch) -> (Vec<Component>, Option<f32>) {
+        let comps = self.parse_with(text, s);
+        (comps, s.work.score)
+    }
 }
 
 #[cfg(test)]
@@ -513,6 +533,20 @@ mod tests {
                 assert_eq!(cps, c.value);
             }
         }
+    }
+
+    #[test]
+    fn address_score_separates_addresses_from_other_text() {
+        let path = std::env::var("ADDRESSPARSER_MODEL")
+            .unwrap_or_else(|_| concat!(env!("CARGO_MANIFEST_DIR"), "/../checkpoints/tok-v3/model.bin").into());
+        let Ok(p) = Parser::from_file(&path) else { return };
+        if !p.has_score() {
+            assert_eq!(p.address_score("x"), None);
+            return;
+        }
+        assert!(p.address_score("1600 Pennsylvania Ave NW, Washington, DC 20500").unwrap() > 0.5);
+        assert!(p.address_score("hello, how are you doing today?").unwrap() < 0.5);
+        assert_eq!(p.address_score("   "), Some(0.0));
     }
 
     #[test]

@@ -73,3 +73,15 @@ func BenchmarkParse(b *testing.B) {
 		p.Parse("350 5th Ave Suite 3400 New York NY 10118")
 	}
 }
+
+func TestAddressScore(t *testing.T) {
+	p := open(t)
+	defer p.Close()
+	s, ok := p.AddressScore("1600 Pennsylvania Ave NW, Washington, DC 20500")
+	if !ok {
+		t.Skip("model has no address score")
+	}
+	if n, _ := p.AddressScore("hello, how are you doing today?"); s < 0.5 || n > 0.5 {
+		t.Errorf("address %.3f, not an address %.3f", s, n)
+	}
+}
