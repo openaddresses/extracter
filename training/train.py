@@ -128,6 +128,7 @@ def main():
     ap.add_argument("--arch", default="transformer", choices=["lstm", "transformer"])
     ap.add_argument("--layers", type=int, default=4)
     ap.add_argument("--pack", action="store_true", help="pack sequences for the LSTM (slow on MPS)")
+    ap.add_argument("--no-amp", action="store_true", help="disable bf16 autocast")
     ap.add_argument("--train-limit", type=int)
     ap.add_argument("--real-weight", type=float, default=0.05,
                     help="fraction of batches drawn from aligned real ATP strings")
@@ -174,8 +175,9 @@ def main():
         use_real = real_it is not None and rng.random() < args.real_weight
         rows, b = (real, next(real_it)) if use_real else (train, next(main_it))
         ids, cases, lengths, y = make_batch(vocab, [rows["text"][i] for i in b], [rows["tags"][i] for i in b], args.device)
-        logits = model(ids, cases, lengths if args.pack else None)
-        loss = loss_fn(logits.reshape(-1, logits.shape[-1]), y.reshape(-1))
+        with torch.autocast(args.device, dtype=torch.bfloat16, enabled=not args.no_amp and args.device != "cpu"):
+            logits = model(ids, cases, lengths if args.pack else None)
+        loss = loss_fn(logits.float().reshape(-1, logits.shape[-1]), y.reshape(-1))
         opt.zero_grad(set_to_none=True)
         loss.backward()
         nn.utils.clip_grad_norm_(model.parameters(), 1.0)
