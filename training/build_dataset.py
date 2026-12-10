@@ -180,13 +180,14 @@ def render_batch(batch):
         place = row.get("city") or (row.get("postcode") or "")[:3] or row.get("street") or ""
         split = "test" if bucket(cc, place.lower()) < 30 else "train"
         rec = {"country": cc, "house_number": row["number"], "street": row["street"], "unit": row["unit"],
-               "city": row["city"], "district": row["district"], "region": row["region"], "postcode": row["postcode"]}
+               "city": row["city"], "district": row["district"], "region": row["region"], "postcode": row["postcode"],
+               "name": row.get("name") or ""}
         backfill = row.get("oa_backfill") or []
         if "district" in backfill and cc in ("US", "CA") and r.rng.random() < 0.95:
             rec["district"] = ""
         res = r.render(rec)
         if res:
-            out.append((split, res[0], tags_for(*res), cc, "oa"))
+            out.append((split, res[0], tags_for(*res), cc, row.get("source", "oa")))
     return out
 
 
@@ -235,6 +236,8 @@ class ShardWriter:
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--oa", default=os.path.join(DATA, "oa_sample.parquet"))
+    ap.add_argument("--osm", default=os.path.join(DATA, "osm_sample.parquet"),
+                    help="OSM rows for countries OA covers thinly (training/extract_osm.py); skipped if missing")
     ap.add_argument("--atp", default=os.path.join(DATA, "atp", "atp.jsonl.gz"))
     ap.add_argument("--out", default=os.path.join(DATA, "dataset"))
     ap.add_argument("--workers", type=int, default=12)
@@ -250,17 +253,26 @@ def main():
     rng = random.Random(args.seed)
     renderer = Renderer(names_by_country=names, seed=args.seed)
     oa_countries = set(pq.read_table(args.oa, columns=["country"]).column("country").unique().to_pylist())
+    inputs = [(args.oa, "oa")]
+    if os.path.exists(args.osm):
+        inputs.append((args.osm, "osm"))
+        oa_countries |= set(pq.read_table(args.osm, columns=["country"]).column("country").unique().to_pylist())
     for split, text, spans, cc, src in atp_examples(atp_rows, renderer, rng, oa_countries):
         writers[split].add(text, tags_for(text, spans), cc, src)
     print({s: w.n for s, w in writers.items()}, flush=True)
 
-    pf = pq.ParquetFile(args.oa)
     cols = ["number", "street", "unit", "city", "district", "region", "postcode", "oa_backfill", "country"]
 
     def batches():
-        for _ in range(args.passes):
-            for b in pf.iter_batches(batch_size=5000, columns=cols):
-                yield b.to_pylist()
+        for path, source in inputs:
+            pf = pq.ParquetFile(path)
+            use = cols + (["name"] if "name" in pf.schema_arrow.names else [])
+            for _ in range(args.passes):
+                for b in pf.iter_batches(batch_size=5000, columns=use):
+                    rows = b.to_pylist()
+                    for r in rows:
+                        r["source"] = source
+                    yield rows
 
     with mp.Pool(args.workers, initializer=_init, initargs=(names, args.seed)) as pool:
         for i, out in enumerate(pool.imap_unordered(render_batch, batches(), chunksize=2)):

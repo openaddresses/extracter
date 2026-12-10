@@ -340,6 +340,17 @@ NUMBER_PREFIXES = {
 NUMBER_SUFFIX_CC = {"FR", "BE", "LU", "MC", "IT", "MA", "TN", "SN", "CI"}
 
 
+# OSM tags some countries' streets without the type word that real strings carry
+STREET_TYPE = {"BG": (0.7, ["ул. ", "ул.", "улица ", "УЛ. "], re.compile(r"^(ул|бул|ж\.?к|пл|кв|м-т|местност|площад|булевард|улица)\b", re.I))}
+
+
+def add_street_type(street, cc, rng):
+    st = STREET_TYPE.get(cc)
+    if street and st and not st[2].match(street) and rng.random() < st[0]:
+        return rng.choice(st[1]) + street
+    return street
+
+
 def decorate_number(num, cc, rng):
     if not num:
         return num
@@ -425,6 +436,7 @@ class Renderer:
             return None
 
         # value-level augmentation
+        comps["street"] = add_street_type(comps["street"], cc, rng)
         if comps["street"]:
             comps["street"] = toggle_abbreviations(recase_value(comps["street"], rng), langs, rng)
         for k in ("city", "district", "name"):
