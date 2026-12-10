@@ -13,11 +13,12 @@ import json
 import os
 import re
 import sys
+import time
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
 sys.path.insert(0, os.path.dirname(__file__))
 
-from addressparser.labels import LABEL_ID, LABELS  # noqa: E402
+from addressparser.labels import LABELS  # noqa: E402
 from addressparser.parser import AddressParser  # noqa: E402
 from train import load_split  # noqa: E402
 
@@ -25,7 +26,8 @@ ROOT = os.path.join(os.path.dirname(__file__), "..")
 
 
 def norm(s):
-    return re.sub(r"\s+", " ", s).strip(" ,").casefold()
+    """Loose comparison key: case, spacing and punctuation insensitive (libpostal drops punctuation)."""
+    return re.sub(r"[\W_]+", "", s.casefold())
 
 
 def spans_from_tags(text, tags):
@@ -91,43 +93,95 @@ class Scorer:
             print("   per country (exact):", ", ".join(f"{cc} {a / b:.2f}" for cc, (a, b) in rows if b >= 50))
 
 
+LIBPOSTAL_MAP = {
+    "house": "name", "house_number": "house_number", "road": "street", "unit": "unit", "level": "unit",
+    "staircase": "unit", "entrance": "unit", "po_box": "unit", "suburb": "district", "city_district": "district",
+    "island": "district", "city": "city", "state": "region", "country_region": "region", "state_district": "region",
+    "postcode": "postcode", "country": "country",
+}
+
+
+class Ours:
+    name = "ours"
+
+    def __init__(self, model_dir, device="cpu"):
+        self.p = AddressParser(model_dir, device=device)
+
+    def parse_many(self, texts):
+        out = []
+        for i in range(0, len(texts), 256):
+            chunk = texts[i: i + 256]
+            for t, sp in zip(chunk, self.p.parse_spans(chunk)):
+                out.append([(lab, t[a:b]) for lab, a, b in sp])
+        return out
+
+
+class Libpostal:
+    name = "libpostal"
+
+    def __init__(self):
+        from postal.parser import parse_address
+        self.parse_address = parse_address
+
+    def parse_many(self, texts):
+        out = []
+        for t in texts:
+            merged = []
+            for v, lab in self.parse_address(t):
+                lab = LIBPOSTAL_MAP.get(lab)
+                if lab is None:
+                    continue
+                if merged and merged[-1][0] == lab and lab == "unit":
+                    merged[-1] = (lab, merged[-1][1] + " " + v)
+                else:
+                    merged.append((lab, v))
+            out.append(merged)
+        return out
+
+
+def run(engine, texts):
+    t = time.perf_counter()
+    preds = engine.parse_many(texts)
+    return preds, len(texts) / (time.perf_counter() - t)
+
+
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("model_dir")
+    ap.add_argument("model_dir", nargs="?")
+    ap.add_argument("--engine", default="ours", choices=["ours", "libpostal"])
+    ap.add_argument("--device", default="cpu")
     ap.add_argument("--limit", type=int, default=20000)
     ap.add_argument("--show-errors", type=int, default=0)
+    ap.add_argument("--splits", default="test,atp_real_test")
     ap.add_argument("--gold", default=os.path.join(ROOT, "tests", "gold.jsonl"))
     args = ap.parse_args()
 
-    parser = AddressParser(args.model_dir)
+    t = time.perf_counter()
+    engine = Ours(args.model_dir, args.device) if args.engine == "ours" else Libpostal()
+    engine.parse_many(["warm up 1 main st"])
+    print(f"[{engine.name}] load time {time.perf_counter() - t:.2f}s")
 
     gold = [json.loads(line) for line in open(args.gold, encoding="utf-8") if line.strip()]
+    preds, _ = run(engine, [g["text"] for g in gold])
     s = Scorer()
-    errors = []
-    for g in gold:
-        pred = parser.parse(g["text"])
-        if not s.add(pred, list(g["expect"].items())):
-            errors.append((g["text"], pred, g["expect"]))
-    s.report("gold")
-    for text, pred, exp in errors:
-        print(f"   x {text!r}\n       got  {pred}\n       want {list(exp.items())}")
+    for g, pred in zip(gold, preds):
+        if not s.add(pred, list(g["expect"].items())) and args.show_errors:
+            print(f"   x {g['text']!r}\n       got  {pred}\n       want {list(g['expect'].items())}")
+    s.report(f"{engine.name} gold")
 
-    for split in ("test", "atp_real_test"):
+    for split in [x for x in args.splits.split(",") if x]:
         rows = load_split(split, args.limit)
         if not rows["text"]:
             continue
+        preds, rate = run(engine, rows["text"])
         s = Scorer()
-        preds = []
-        for i in range(0, len(rows["text"]), 512):
-            preds.extend(parser.parse_spans(rows["text"][i: i + 512]))
         shown = 0
-        for text, tags, cc, sp in zip(rows["text"], rows["tags"], rows["country"], preds):
-            pred = [(lab, text[a:b]) for lab, a, b in sp]
+        for text, tags, cc, pred in zip(rows["text"], rows["tags"], rows["country"], preds):
             gold_pairs = spans_from_tags(text, tags)
             if not s.add(pred, gold_pairs, cc) and shown < args.show_errors:
                 shown += 1
                 print(f"   x [{cc}] {text!r}\n       got  {pred}\n       want {gold_pairs}")
-        s.report(split, per_country=True)
+        s.report(f"{engine.name} {split} ({rate:.0f} addr/s single-threaded)", per_country=True)
 
 
 if __name__ == "__main__":
