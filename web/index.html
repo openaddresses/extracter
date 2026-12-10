@@ -405,7 +405,8 @@ $("copyb").addEventListener("click", async () => {
   try {
     const mb = n => (n / 1e6).toFixed(1);
     const x = await AddressParser.load({model: "model.bin", onProgress: (got, total) => {
-      $("loading").textContent = `Loading model ${mb(got)}${total ? " / " + mb(total) : ""} MB…`;
+      // total is the compressed transfer size when the server gzips, so it can trail got
+      $("loading").textContent = `Loading model ${total && got < total ? mb(got) + " / " + mb(total) : mb(got)} MB…`;
     }});
     X = x;
     $("q").dispatchEvent(new Event("input"));
