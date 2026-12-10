@@ -62,7 +62,7 @@ def load_atp(path):
         for line in f:
             r = json.loads(line)
             n = clean_value(r.get("name"))
-            if n and len(n) < 60 and len(names[r["country"]]) < 20000:
+            if n and len(n) < 50 and not re.search(r"[|<>{}\[\]]|https?:", n) and len(names[r["country"]]) < 20000:
                 names[r["country"]].add(n)
             rows.append(r)
     return {k: sorted(v) for k, v in names.items()}, rows

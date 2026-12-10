@@ -289,8 +289,12 @@ def make_unit(unit, cc, langs, cjk, rng):
     if cjk:
         if not unit:
             unit = str(rng.choice([rng.randrange(101, 1210), rng.randrange(1, 30)]))
-        suffix = {"JP": ["号室", "号", ""], "CN": ["室", "号", ""], "TW": ["樓", "室", ""], "KR": ["호", ""]}.get(cc, [""])
-        return unit + rng.choice(suffix) if unit.isdigit() else unit
+        suffix = {"JP": ["号室", "号"], "CN": ["室", "号"], "TW": ["樓", "室"], "HK": ["室", "樓"], "MO": ["室", "樓"],
+                  "KR": ["호"]}.get(cc, ["-"])
+        if not unit.isdigit():
+            return unit
+        s = rng.choice(suffix)
+        return s + unit if s == "-" else unit + s
     if not unit:
         r = rng.random()
         unit = (str(rng.randrange(1, 40)) if r < 0.4 else str(rng.randrange(100, 2400)) if r < 0.8
