@@ -99,7 +99,11 @@ def align_full(full, fields):
     return full, sorted(spans)
 
 
-LEADING_NUMBER = re.compile(r"^(\d+[A-Za-z]?(?:[-/]\w{1,4})?)\s+(\D.+)$")
+# the rest must start with a word containing a letter, so "276 7th Avenue" splits but "12 34" doesn't
+LEADING_NUMBER = re.compile(r"^(\d+[A-Za-z]?(?:[-/]\w{1,4})?)\s+(\d*[^\W\d_].*)$")
+TRAILING_UNIT = re.compile(
+    r"^(.+?)[\s,]+((?:#|(?:ste|suite|unit|apt|apartment|fl|floor|bldg|building|rm|room|shop|lot|space|spc)\b\.?)\s*[\w-]{1,6})$",
+    re.I)
 TRAILING_NUMBER = re.compile(r"^(\D.+?)\s+(\d+[A-Za-z]?(?:[-/]\w{1,4})?)$")
 NUMBER_FIRST = {"US", "CA", "GB", "IE", "AU", "NZ", "ZA", "IN", "FR", "LU", "SG", "MY", "PH", "TH", "IL", "SA", "AE"}
 
@@ -110,6 +114,10 @@ def normalize_atp(r):
     the string actually says. Returns None when the street can't be trusted."""
     r = dict(r)
     street = clean_value(r.get("street")) or ("" if r.get("number") else clean_value(r.get("street_address")))
+    if street and not r.get("unit"):
+        m = TRAILING_UNIT.match(street)
+        if m:
+            street, r["unit"] = m.group(1).rstrip(" ,"), m.group(2)
     if not street or "," in street or len(street) > 60:
         r["street"] = ""
         return r

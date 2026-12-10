@@ -37,6 +37,8 @@ CJK_TEMPLATES = {
 }
 CJK_NOSPACE_P = {"JP": 0.8, "CN": 0.8, "TW": 0.8, "HK": 0.7, "MO": 0.7}  # Korean is written with spaces
 
+COMMA_POSTCODE_CC = {"IT", "NO", "SE", "DK", "FI", "ES", "PT", "BG", "SK", "CZ", "PL", "GR", "RO", "HR", "SI", "AT", "CH"}
+CITY_FIRST_CC = {"BG", "RU", "UA", "BY", "KZ", "MK", "RS", "TR", "GE", "AM"}
 COMPONENT_VAR = {
     "name": "house", "house_number": "house_number", "street": "road", "unit": "unit",
     "district": "suburb", "city": "city", "region": "state", "postcode": "postcode", "country": "country",
@@ -280,6 +282,11 @@ def format_postcode(pc, cc, rng):
         digits = pc.replace("-", "")
         if len(digits) == 7:
             return rng.choice(["〒", "〒 ", ""]) + digits[:3] + "-" + digits[3:]
+    if cc in ("GR", "SE", "CZ", "SK") and re.fullmatch(r"\d{5}", pc) and rng.random() < 0.5:
+        return pc[:3] + " " + pc[3:]
+    if cc == "AR" and re.fullmatch(r"\d{4}", pc) and rng.random() < 0.3:
+        pc = rng.choice("ABCDEFGHJKLMNPQRSTUVWXYZ") + pc  # CPA: province letter + 4 digits (+ 3 letters)
+        return pc + "".join(rng.choice("ABCDEFGHIJKLMNOPQRSTUVWXYZ") for _ in range(3)) if rng.random() < 0.4 else pc
     if cc == "US" and re.fullmatch(r"\d{5}", pc) and rng.random() < 0.05:
         return pc + "-" + f"{rng.randrange(10000):04d}"
     return pc
@@ -299,6 +306,8 @@ def make_unit(unit, cc, langs, cjk, rng):
         r = rng.random()
         unit = (str(rng.randrange(1, 40)) if r < 0.4 else str(rng.randrange(100, 2400)) if r < 0.8
                 else f"{rng.randrange(1, 20)}{rng.choice('ABCDEFGH')}" if r < 0.9 else rng.choice("ABCDEFGH"))
+    if cc == "FI" and rng.random() < 0.6 and re.fullmatch(r"\d{1,3}", unit):
+        return f"{rng.choice('ABCDEFGH')} {unit}"  # porras + asunto, "Mannerheimintie 1 A 5"
     if not re.fullmatch(r"[\w\-/]{1,6}", unit):
         return unit  # already has a type word, e.g. "APT 4" or "Suite 200"
     r = rng.random()
@@ -314,6 +323,32 @@ def make_unit(unit, cc, langs, cjk, rng):
             w += "."
         return f"{w} {unit}"
     return unit
+
+
+# prefixes written before the house number (kept inside the house_number span)
+NUMBER_PREFIXES = {
+    "BG": (0.5, ["№", "№ ", "бр. ", "No "]), "RU": (0.3, ["д. ", "д.", "дом ", "№ "]), "UA": (0.3, ["буд. ", "б. ", "№ "]),
+    "BY": (0.3, ["д. ", "№ "]), "KZ": (0.2, ["д. ", "№ "]), "RS": (0.15, ["бр. ", "br. "]), "MK": (0.2, ["бр. ", "№ "]),
+    "TR": (0.6, ["No:", "No: ", "No.", "NO:", "no:"]), "ID": (0.6, ["No. ", "No.", "No ", "NO. "]),
+    "MY": (0.3, ["No. ", "No "]), "PH": (0.1, ["No. "]),
+    "IT": (0.12, ["n. ", "N. ", "n.", "n° ", "nr. "]), "SM": (0.12, ["n. "]),
+    "ES": (0.12, ["nº ", "Nº ", "n.º ", "No. "]), "PT": (0.15, ["nº ", "n.º ", "Nº "]), "BR": (0.15, ["nº ", "n° ", "N. "]),
+    "MX": (0.15, ["No. ", "#", "Núm. ", "N° "]), "AR": (0.08, ["N° ", "Nº "]), "CL": (0.15, ["N° ", "#", "Nº "]),
+    "CO": (0.15, ["# ", "No. ", "N° "]), "PE": (0.15, ["N° ", "Nro. ", "No. "]), "UY": (0.1, ["N° "]),
+    "GR": (0.08, ["αρ. "]), "PL": (0.05, ["nr "]), "DE": (0.02, ["Nr. "]), "NL": (0.02, ["nr. "]),
+}
+NUMBER_SUFFIX_CC = {"FR", "BE", "LU", "MC", "IT", "MA", "TN", "SN", "CI"}
+
+
+def decorate_number(num, cc, rng):
+    if not num:
+        return num
+    if cc in NUMBER_SUFFIX_CC and re.fullmatch(r"\d+", num) and rng.random() < 0.05:
+        num += rng.choice([" bis", "bis", " ter", " BIS", "B", " quater"])
+    p, prefixes = NUMBER_PREFIXES.get(cc, (0.01, ["No. ", "No "]))
+    if rng.random() < p:
+        num = rng.choice(prefixes) + num
+    return num
 
 
 # --------------------------------------------------------------------------- template rendering
@@ -398,6 +433,8 @@ class Renderer:
         comps["postcode"] = format_postcode(comps["postcode"], cc, rng)
         if comps["unit"] or (comps["street"] and rng.random() < (0.15 if cc == "US" else 0.07)):
             comps["unit"] = make_unit(comps["unit"], cc, langs, cjk, rng)
+        if not cjk:
+            comps["house_number"] = decorate_number(comps["house_number"], cc, rng)
         if cjk and comps["house_number"].isdigit() and cc in ("HK", "TW", "MO", "CN") and rng.random() < 0.5:
             comps["house_number"] += "号" if cc == "CN" else "號"
         if comps.get("country"):
@@ -411,6 +448,8 @@ class Renderer:
         segments = self._layout(comps, cc, cjk, rng)
         if not segments:
             return None
+        if not cjk:
+            segments = self._vary_layout(segments, cc, rng)
         segments = self._style(segments, cc, cjk, rng)
         return assemble(segments)
 
@@ -464,8 +503,8 @@ class Renderer:
             road_ph = next((p for p, l in ph_label.items() if l == "street"), None)
             num_ph = next((p for p, l in ph_label.items() if l == "house_number"), None)
             anchor = [i for i, ln in enumerate(lines) if road_ph and road_ph in ln or num_ph and num_ph in ln]
-            if cjk and anchor:
-                lines[anchor[0]] = lines[anchor[0]] + " " + ph
+            if cjk and anchor or cc == "FI" and re.fullmatch(r"[A-H] \d+", comps["unit"]):
+                lines[anchor[0] if anchor else 0] = (lines[anchor[0]] + " " + ph) if anchor else ph
             elif anchor:
                 i = anchor[0]
                 if cc in ("AU", "NZ") and num_ph and rng.random() < 0.35 and lines[i].startswith(num_ph):
@@ -492,6 +531,31 @@ class Renderer:
                     buf += ch
             if buf:
                 segs.append([buf, None])
+        return segs
+
+    def _vary_layout(self, segs, cc, rng):
+        """Layouts the templates never produce but real strings use."""
+        sep_re = re.compile(r"^[\s,;\-]*$")
+        # "Via Roma 1, 20121, Milano": a comma between postcode and city
+        if rng.random() < (0.35 if cc in COMMA_POSTCODE_CC else 0.12):
+            for i in range(len(segs) - 2):
+                a, mid, b = segs[i], segs[i + 1], segs[i + 2]
+                if {a[1], b[1]} == {"postcode", "city"} and mid[1] is None and mid[0] == " ":
+                    mid[0] = ", "
+                    break
+        # "Дупница ул. ... №90": city first
+        if rng.random() < (0.4 if cc in CITY_FIRST_CC else 0.04):
+            ci = next((i for i, s in enumerate(segs) if s[1] == "city"), None)
+            si = next((i for i, s in enumerate(segs) if s[1] in ("street", "house_number")), None)
+            if ci is not None and si is not None and ci > si:
+                city = segs.pop(ci)
+                if ci < len(segs) and segs[ci][1] is None and sep_re.match(segs[ci][0]):
+                    segs.pop(ci)
+                elif ci - 1 >= 0 and segs[ci - 1][1] is None and sep_re.match(segs[ci - 1][0]):
+                    segs.pop(ci - 1)
+                while segs and segs[-1][1] is None and sep_re.match(segs[-1][0]):
+                    segs.pop()
+                segs[:0] = [city, [rng.choice([" ", ", ", "\n"]), None]]
         return segs
 
     def _style(self, segs, cc, cjk, rng):
