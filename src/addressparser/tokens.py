@@ -11,7 +11,8 @@ exactly. Rules:
 Each token's features are strings hashed with 64-bit FNV-1a over UTF-8 and
 reduced modulo the table size. Features: the folded token, boundary-marked
 character n-grams (2-4), a word shape, whitespace before/after, first/last
-position.
+position, the neighbouring tokens ("p:", "n:") and the bigrams they form with
+this token ("pb:", "nb:"), which give CJK single-character tokens context.
 """
 
 import unicodedata
@@ -96,11 +97,15 @@ def shape(tok: str) -> str:
 
 def token_features(text: str, toks: list[tuple[int, int]], table_size: int) -> list[list[int]]:
     n = len(toks)
+    folds = ["".join(fold(c) for c in text[a:b][:MAX_TOKEN_CHARS]) for a, b in toks]
     feats = []
     for k, (a, b) in enumerate(toks):
         raw = text[a:b]
-        folded = "".join(fold(c) for c in raw[:MAX_TOKEN_CHARS])
-        fs = ["w:" + folded, "s:" + shape(raw)]
+        folded = folds[k]
+        prev = folds[k - 1] if k > 0 else "^"
+        nxt = folds[k + 1] if k + 1 < n else "$"
+        fs = ["w:" + folded, "s:" + shape(raw), "p:" + prev, "n:" + nxt,
+              "pb:" + prev + "|" + folded, "nb:" + folded + "|" + nxt]
         if a > 0 and text[a - 1].isspace():
             fs.append("sb")
         if b < len(text) and text[b].isspace():

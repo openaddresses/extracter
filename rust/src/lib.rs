@@ -174,17 +174,22 @@ pub fn token_features(
     let n = toks.len();
     let ts = cfg.table_size;
     let push = |h: Fnv, feats: &mut Vec<u32>| feats.push((h.0 % ts) as u32);
+    // fold every token once; token k's folded chars are folded[fo[k]..fo[k + 1]]
+    folded.clear();
+    let mut fo = Vec::with_capacity(n + 1);
+    fo.push(0);
+    for &(a, b) in toks {
+        folded.extend(chars[a..b].iter().take(cfg.max_token_chars).map(|&c| fold(c)));
+        fo.push(folded.len());
+    }
+    let hash_chars = |h: Fnv, cs: &[char]| cs.iter().fold(h, |h, &c| h.ch(c));
     for (k, &(a, b)) in toks.iter().enumerate() {
         let raw = &chars[a..b];
-        folded.clear();
-        folded.extend(raw.iter().take(cfg.max_token_chars).map(|&c| fold(c)));
+        let cur = &folded[fo[k]..fo[k + 1]];
+        let prev: &[char] = if k > 0 { &folded[fo[k - 1]..fo[k]] } else { &['^'] };
+        let next: &[char] = if k + 1 < n { &folded[fo[k + 1]..fo[k + 2]] } else { &['$'] };
 
-        let mut h = Fnv::new().bytes(b"w:");
-        for &c in folded.iter() {
-            h = h.ch(c);
-        }
-        push(h, feats);
-
+        push(hash_chars(Fnv::new().bytes(b"w:"), cur), feats);
         let mut h = Fnv::new().bytes(b"s:");
         let mut last = ['\0'; 3];
         let mut len = 0usize;
@@ -198,6 +203,10 @@ pub fn token_features(
             len += 1;
         }
         push(h, feats);
+        push(hash_chars(Fnv::new().bytes(b"p:"), prev), feats);
+        push(hash_chars(Fnv::new().bytes(b"n:"), next), feats);
+        push(hash_chars(hash_chars(Fnv::new().bytes(b"pb:"), prev).ch('|'), cur), feats);
+        push(hash_chars(hash_chars(Fnv::new().bytes(b"nb:"), cur).ch('|'), next), feats);
 
         if a > 0 && is_space(chars[a - 1]) {
             push(Fnv::new().bytes(b"sb"), feats);
@@ -211,16 +220,16 @@ pub fn token_features(
         if k + 1 == n {
             push(Fnv::new().bytes(b"last"), feats);
         }
-        if folded.len() > 1 {
+        if cur.len() > 1 {
             // "<" + folded + ">" n-grams of sizes 2, 3, 4, in that order, capped
-            let m = folded.len() + 2;
+            let m = cur.len() + 2;
             let at = |i: usize| -> char {
                 if i == 0 {
                     '<'
                 } else if i == m - 1 {
                     '>'
                 } else {
-                    folded[i - 1]
+                    cur[i - 1]
                 }
             };
             let mut count = 0;

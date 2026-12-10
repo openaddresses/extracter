@@ -28,7 +28,7 @@ from train import DATA, load_split, load_stratified  # noqa: E402
 
 ROOT = os.path.join(os.path.dirname(__file__), "..")
 MAX_TOKENS = 48
-MAX_FEATS = 32
+MAX_FEATS = 40  # must cover every feature a token can have (6 + 4 + MAX_NGRAMS)
 
 
 def encode(text, tags, table_size):
