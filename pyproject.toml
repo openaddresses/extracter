@@ -24,6 +24,9 @@ bench = [
     "onnxscript>=0.7.2",
     "postal>=1.1.11",
 ]
+dev = [
+    "maturin>=1.16.0",
+]
 train = [
     "babel>=2.19.0",
     "duckdb>=2.0.1",

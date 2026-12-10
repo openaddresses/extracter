@@ -1,0 +1,488 @@
+//! Fast multilingual address parser.
+//!
+//! Native runtime for the token-level tagger trained in `training/train_tok.py`.
+//! Tokenization and feature hashing mirror `src/addressparser/tokens.py`
+//! exactly; see that file for the rules.
+
+use std::fs;
+use std::path::Path;
+
+use serde::Deserialize;
+use unicode_general_category::{get_general_category, GeneralCategory as GC};
+use unicode_normalization::UnicodeNormalization;
+
+mod model;
+#[cfg(feature = "python")]
+mod python;
+
+pub use model::{Model, Work};
+
+const FNV_OFFSET: u64 = 0xcbf2_9ce4_8422_2325;
+const FNV_PRIME: u64 = 0x0000_0100_0000_01b3;
+pub const MAX_LEN: usize = 256;
+
+// ------------------------------------------------------------------ text helpers
+
+/// Python's str.isspace(): Unicode White_Space plus the information separators.
+#[inline]
+pub fn is_space(c: char) -> bool {
+    c.is_whitespace() || ('\u{1c}'..='\u{1f}').contains(&c)
+}
+
+#[inline]
+fn is_ideo(c: char) -> bool {
+    let cp = c as u32;
+    (0x4E00..=0x9FFF).contains(&cp)
+        || (0x3400..=0x4DBF).contains(&cp)
+        || (0x20000..=0x2FFFF).contains(&cp)
+        || (0xF900..=0xFAFF).contains(&cp)
+        || (0x3040..=0x30FF).contains(&cp)
+        || (0x31F0..=0x31FF).contains(&cp)
+        || (0xFF66..=0xFF9F).contains(&cp)
+}
+
+#[inline]
+fn is_letter(g: GC) -> bool {
+    matches!(g, GC::UppercaseLetter | GC::LowercaseLetter | GC::TitlecaseLetter | GC::ModifierLetter | GC::OtherLetter)
+}
+
+#[inline]
+fn is_mark(g: GC) -> bool {
+    matches!(g, GC::NonspacingMark | GC::SpacingMark | GC::EnclosingMark)
+}
+
+#[inline]
+fn is_number(g: GC) -> bool {
+    matches!(g, GC::DecimalNumber | GC::LetterNumber | GC::OtherNumber)
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Class {
+    Space,
+    Ideo,
+    Digit,
+    Letter,
+    Other,
+}
+
+#[inline]
+fn char_class(c: char) -> Class {
+    if is_space(c) {
+        return Class::Space;
+    }
+    if is_ideo(c) {
+        return Class::Ideo;
+    }
+    let g = get_general_category(c);
+    if g == GC::DecimalNumber {
+        Class::Digit
+    } else if is_letter(g) || is_mark(g) || is_number(g) {
+        Class::Letter
+    } else {
+        Class::Other
+    }
+}
+
+/// NFKC-normalize one character, keep its first char, lower-case it.
+#[inline]
+pub fn fold(c: char) -> char {
+    if c.is_ascii() {
+        return c.to_ascii_lowercase();
+    }
+    let n = std::iter::once(c).nfkc().next().unwrap_or(c);
+    n.to_lowercase().next().unwrap_or(n)
+}
+
+/// Token (start, end) offsets in chars.
+pub fn tokenize(chars: &[char], out: &mut Vec<(usize, usize)>) {
+    out.clear();
+    let mut start: Option<usize> = None;
+    let mut prev = Class::Space;
+    for (i, &c) in chars.iter().enumerate() {
+        let cl = char_class(c);
+        if let Some(s) = start {
+            if cl != prev || cl == Class::Ideo || cl == Class::Other {
+                out.push((s, i));
+                start = None;
+            }
+        }
+        prev = cl;
+        if cl == Class::Space {
+            continue;
+        }
+        if start.is_none() {
+            start = Some(i);
+        }
+    }
+    if let Some(s) = start {
+        out.push((s, chars.len()));
+    }
+}
+
+// ------------------------------------------------------------------ feature hashing
+
+#[derive(Clone, Copy)]
+struct Fnv(u64);
+
+impl Fnv {
+    #[inline]
+    fn new() -> Self {
+        Fnv(FNV_OFFSET)
+    }
+    #[inline]
+    fn bytes(mut self, b: &[u8]) -> Self {
+        for &x in b {
+            self.0 = (self.0 ^ x as u64).wrapping_mul(FNV_PRIME);
+        }
+        self
+    }
+    #[inline]
+    fn ch(self, c: char) -> Self {
+        let mut buf = [0u8; 4];
+        self.bytes(c.encode_utf8(&mut buf).as_bytes())
+    }
+}
+
+fn shape_char(c: char) -> char {
+    match get_general_category(c) {
+        GC::DecimalNumber => 'd',
+        GC::UppercaseLetter | GC::TitlecaseLetter => 'X',
+        GC::LowercaseLetter => 'x',
+        g if is_letter(g) || is_mark(g) => 'o',
+        _ => c,
+    }
+}
+
+pub struct FeatureConfig {
+    pub table_size: u64,
+    pub max_ngrams: usize,
+    pub max_token_chars: usize,
+}
+
+/// Hashed feature ids for every token, flattened; `offsets[k]..offsets[k+1]` are token k's.
+pub fn token_features(
+    chars: &[char],
+    toks: &[(usize, usize)],
+    cfg: &FeatureConfig,
+    folded: &mut Vec<char>,
+    feats: &mut Vec<u32>,
+    offsets: &mut Vec<usize>,
+) {
+    feats.clear();
+    offsets.clear();
+    offsets.push(0);
+    let n = toks.len();
+    let ts = cfg.table_size;
+    let push = |h: Fnv, feats: &mut Vec<u32>| feats.push((h.0 % ts) as u32);
+    for (k, &(a, b)) in toks.iter().enumerate() {
+        let raw = &chars[a..b];
+        folded.clear();
+        folded.extend(raw.iter().take(cfg.max_token_chars).map(|&c| fold(c)));
+
+        let mut h = Fnv::new().bytes(b"w:");
+        for &c in folded.iter() {
+            h = h.ch(c);
+        }
+        push(h, feats);
+
+        let mut h = Fnv::new().bytes(b"s:");
+        let mut last = ['\0'; 3];
+        let mut len = 0usize;
+        for &c in raw.iter().take(cfg.max_token_chars) {
+            let s = shape_char(c);
+            if len >= 3 && last[0] == s && last[1] == s && last[2] == s {
+                continue;
+            }
+            h = h.ch(s);
+            last = [last[1], last[2], s];
+            len += 1;
+        }
+        push(h, feats);
+
+        if a > 0 && is_space(chars[a - 1]) {
+            push(Fnv::new().bytes(b"sb"), feats);
+        }
+        if b < chars.len() && is_space(chars[b]) {
+            push(Fnv::new().bytes(b"sa"), feats);
+        }
+        if k == 0 {
+            push(Fnv::new().bytes(b"first"), feats);
+        }
+        if k + 1 == n {
+            push(Fnv::new().bytes(b"last"), feats);
+        }
+        if folded.len() > 1 {
+            // "<" + folded + ">" n-grams of sizes 2, 3, 4, in that order, capped
+            let m = folded.len() + 2;
+            let at = |i: usize| -> char {
+                if i == 0 {
+                    '<'
+                } else if i == m - 1 {
+                    '>'
+                } else {
+                    folded[i - 1]
+                }
+            };
+            let mut count = 0;
+            'outer: for size in 2..=4usize {
+                if m < size {
+                    continue;
+                }
+                for i in 0..=(m - size) {
+                    if count >= cfg.max_ngrams {
+                        break 'outer;
+                    }
+                    let mut h = Fnv::new().bytes(b"g:");
+                    for j in i..i + size {
+                        h = h.ch(at(j));
+                    }
+                    push(h, feats);
+                    count += 1;
+                }
+            }
+        }
+        offsets.push(feats.len());
+    }
+}
+
+// ------------------------------------------------------------------ decoding
+
+/// Expand token tags to per-char tags; whitespace inside a span gets its inside tag.
+fn char_tags(n_chars: usize, toks: &[(usize, usize)], tok_tags: &[usize], out: &mut Vec<usize>) {
+    out.clear();
+    out.resize(n_chars, 0);
+    let mut prev: Option<(usize, usize)> = None; // (end, tag)
+    for (&(a, b), &t) in toks.iter().zip(tok_tags) {
+        if t != 0 {
+            let lab = (t - 1) / 2;
+            let begin = (t - 1) % 2 == 0;
+            if let Some((pe, pt)) = prev {
+                if !begin && pt != 0 && (pt - 1) / 2 == lab {
+                    for x in out.iter_mut().take(a).skip(pe) {
+                        *x = 2 + 2 * lab;
+                    }
+                }
+            }
+            out[a] = if begin { 1 + 2 * lab } else { 2 + 2 * lab };
+            for x in out.iter_mut().take(b).skip(a + 1) {
+                *x = 2 + 2 * lab;
+            }
+        }
+        prev = Some((b, t));
+    }
+}
+
+const EDGE: &[char] = &[' ', ',', ';', ':', '\t', '\n', '-', '–', '—', '/', '|', '(', ')', '.'];
+
+/// Per-char tags -> (label index, start, end) spans, trimmed like parser.decode().
+fn decode(chars: &[char], tags: &[usize], unit_label: usize, out: &mut Vec<(usize, usize, usize)>) {
+    out.clear();
+    let mut spans: Vec<(usize, usize, usize)> = Vec::new();
+    let mut cur: Option<(usize, usize, usize)> = None;
+    for (i, &t) in tags.iter().enumerate() {
+        if t == 0 {
+            if let Some(c) = cur {
+                if !is_space(chars[i]) {
+                    spans.push(c);
+                    cur = None;
+                }
+            }
+            continue;
+        }
+        let lab = (t - 1) / 2;
+        let begin = (t - 1) % 2 == 0;
+        if let Some(c) = cur {
+            if c.0 != lab || begin {
+                spans.push(c);
+                cur = None;
+            }
+        }
+        cur = match cur {
+            None => Some((lab, i, i + 1)),
+            Some((l, a, _)) => Some((l, a, i + 1)),
+        };
+    }
+    if let Some(c) = cur {
+        spans.push(c);
+    }
+    for (lab, mut a, mut b) in spans {
+        while a < b && EDGE.contains(&chars[a]) && !(lab == unit_label && chars[a] == '#') {
+            a += 1;
+        }
+        while b > a && EDGE.contains(&chars[b - 1]) && !(chars[b - 1] == '.' && b - a > 2 && chars[b - 2].is_alphabetic()) {
+            b -= 1;
+        }
+        if b > a {
+            out.push((lab, a, b));
+        }
+    }
+}
+
+// ------------------------------------------------------------------ public API
+
+#[derive(Deserialize)]
+pub(crate) struct Config {
+    pub table_size: u64,
+    pub dim: usize,
+    pub conv: usize,
+    pub layers: usize,
+    pub dilations: Vec<usize>,
+    pub max_ngrams: usize,
+    pub max_token_chars: usize,
+    pub labels: Vec<String>,
+}
+
+/// One parsed component: label and the text it covers (char offsets into the input).
+#[derive(Debug, Clone, PartialEq)]
+pub struct Component {
+    pub label: &'static str,
+    pub value: String,
+    pub start: usize,
+    pub end: usize,
+}
+
+pub struct Parser {
+    model: Model,
+    labels: Vec<&'static str>,
+    unit_label: usize,
+}
+
+/// Reusable buffers so parsing allocates almost nothing per call.
+#[derive(Default)]
+pub struct Scratch {
+    chars: Vec<char>,
+    toks: Vec<(usize, usize)>,
+    folded: Vec<char>,
+    feats: Vec<u32>,
+    offsets: Vec<usize>,
+    tok_tags: Vec<usize>,
+    char_tags: Vec<usize>,
+    spans: Vec<(usize, usize, usize)>,
+    work: model::Work,
+}
+
+impl Parser {
+    pub fn from_file(path: impl AsRef<Path>) -> Result<Self, String> {
+        let bytes = fs::read(path.as_ref()).map_err(|e| format!("reading model: {e}"))?;
+        Self::from_bytes(&bytes)
+    }
+
+    pub fn from_bytes(bytes: &[u8]) -> Result<Self, String> {
+        let model = Model::load(bytes)?;
+        let labels: Vec<&'static str> =
+            model.cfg.labels.iter().map(|s| &*Box::leak(s.clone().into_boxed_str())).collect();
+        let unit_label = labels.iter().position(|&l| l == "unit").unwrap_or(usize::MAX);
+        Ok(Parser { model, labels, unit_label })
+    }
+
+    pub fn model(&self) -> &Model {
+        &self.model
+    }
+
+    pub fn labels(&self) -> &[&'static str] {
+        &self.labels
+    }
+
+    /// Parse into (label, start, end) char spans of the normalized text left in `s.chars`.
+    pub fn parse_spans(&self, text: &str, s: &mut Scratch) -> usize {
+        // newlines -> ", " (as the Python parser does), cap length
+        s.chars.clear();
+        let mut in_nl = false;
+        for c in text.chars() {
+            if c == '\r' || c == '\n' {
+                if !in_nl {
+                    s.chars.push(',');
+                    s.chars.push(' ');
+                }
+                in_nl = true;
+                continue;
+            }
+            in_nl = false;
+            s.chars.push(c);
+            if s.chars.len() >= MAX_LEN {
+                break;
+            }
+        }
+        s.chars.truncate(MAX_LEN);
+        tokenize(&s.chars, &mut s.toks);
+        if s.toks.is_empty() {
+            s.spans.clear();
+            return 0;
+        }
+        let fc = FeatureConfig {
+            table_size: self.model.cfg.table_size,
+            max_ngrams: self.model.cfg.max_ngrams,
+            max_token_chars: self.model.cfg.max_token_chars,
+        };
+        token_features(&s.chars, &s.toks, &fc, &mut s.folded, &mut s.feats, &mut s.offsets);
+        self.model.forward(&s.feats, &s.offsets, &mut s.work, &mut s.tok_tags);
+        char_tags(s.chars.len(), &s.toks, &s.tok_tags, &mut s.char_tags);
+        decode(&s.chars, &s.char_tags, self.unit_label, &mut s.spans);
+        s.spans.len()
+    }
+
+    pub fn debug_features(&self, text: &str) -> Vec<Vec<u32>> {
+        let chars: Vec<char> = text.chars().collect();
+        let mut toks = Vec::new();
+        tokenize(&chars, &mut toks);
+        let fc = FeatureConfig {
+            table_size: self.model.cfg.table_size,
+            max_ngrams: self.model.cfg.max_ngrams,
+            max_token_chars: self.model.cfg.max_token_chars,
+        };
+        let (mut folded, mut feats, mut offsets) = (Vec::new(), Vec::new(), Vec::new());
+        token_features(&chars, &toks, &fc, &mut folded, &mut feats, &mut offsets);
+        offsets.windows(2).map(|w| feats[w[0]..w[1]].to_vec()).collect()
+    }
+
+    pub fn debug_logits(&self, text: &str) -> Vec<f32> {
+        let mut s = Scratch::default();
+        self.parse_spans(text, &mut s);
+        s.work.logits.clone()
+    }
+
+
+    pub fn parse_with(&self, text: &str, s: &mut Scratch) -> Vec<Component> {
+        self.parse_spans(text, s);
+        s.spans
+            .iter()
+            .map(|&(l, a, b)| Component {
+                label: self.labels[l],
+                value: s.chars[a..b].iter().collect(),
+                start: a,
+                end: b,
+            })
+            .collect()
+    }
+
+    pub fn parse(&self, text: &str) -> Vec<Component> {
+        let mut s = Scratch::default();
+        self.parse_with(text, &mut s)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn tokenizes_like_python() {
+        let t: Vec<char> = "Flat 3, 221B Baker St".chars().collect();
+        let mut out = Vec::new();
+        tokenize(&t, &mut out);
+        let words: Vec<String> = out.iter().map(|&(a, b)| t[a..b].iter().collect()).collect();
+        assert_eq!(words, ["Flat", "3", ",", "221", "B", "Baker", "St"]);
+        let t: Vec<char> = "〒100-8111 東京".chars().collect();
+        tokenize(&t, &mut out);
+        let words: Vec<String> = out.iter().map(|&(a, b)| t[a..b].iter().collect()).collect();
+        assert_eq!(words, ["〒", "100", "-", "8111", "東", "京"]);
+    }
+
+    #[test]
+    fn fnv_known_vectors() {
+        // standard FNV-1a 64 test vectors
+        assert_eq!(Fnv::new().0, 0xcbf29ce484222325);
+        assert_eq!(Fnv::new().bytes(b"a").0, 0xaf63dc4c8601ec8c);
+        assert_eq!(Fnv::new().bytes(b"foobar").0, 0x85944171f73967e8);
+    }
+}

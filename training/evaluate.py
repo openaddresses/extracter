@@ -118,6 +118,30 @@ class Ours:
         return out
 
 
+class Native:
+    name = "native"
+
+    def __init__(self, model_path):
+        import addressparser_native
+        if os.path.isdir(model_path):
+            model_path = os.path.join(model_path, "model.bin")
+        self.p = addressparser_native.Parser(model_path)
+
+    def parse_many(self, texts):
+        return [self.p.parse(t) for t in texts]
+
+
+class TokenRef:
+    name = "token-ref"
+
+    def __init__(self, model_dir, dequantize=True):
+        from addressparser.parser import TokenParser
+        self.p = TokenParser(model_dir, dequantize=dequantize)
+
+    def parse_many(self, texts):
+        return [[(lab, t[a:b]) for lab, a, b in sp] for t, sp in zip(texts, self.p.parse_spans(texts))]
+
+
 class Libpostal:
     name = "libpostal"
 
@@ -150,7 +174,7 @@ def run(engine, texts):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("model_dir", nargs="?")
-    ap.add_argument("--engine", default="ours", choices=["ours", "libpostal"])
+    ap.add_argument("--engine", default="ours", choices=["ours", "native", "token-ref", "libpostal"])
     ap.add_argument("--device", default="cpu")
     ap.add_argument("--limit", type=int, default=20000)
     ap.add_argument("--per-country", type=int, default=300)
@@ -160,7 +184,8 @@ def main():
     args = ap.parse_args()
 
     t = time.perf_counter()
-    engine = Ours(args.model_dir, args.device) if args.engine == "ours" else Libpostal()
+    engine = {"ours": lambda: Ours(args.model_dir, args.device), "native": lambda: Native(args.model_dir),
+              "token-ref": lambda: TokenRef(args.model_dir), "libpostal": Libpostal}[args.engine]()
     engine.parse_many(["warm up 1 main st"])
     print(f"[{engine.name}] load time {time.perf_counter() - t:.2f}s")
 

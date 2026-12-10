@@ -1,0 +1,24 @@
+[package]
+name = "addressparser"
+version = "0.1.0"
+edition = "2021"
+description = "Fast multilingual address parser trained on OpenAddresses data"
+license = "MIT"
+
+[lib]
+name = "addressparser"
+crate-type = ["rlib", "cdylib"]
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+unicode-normalization = "0.1"
+unicode-general-category = "1"
+pyo3 = { version = "0.30", features = ["extension-module", "abi3-py39"], optional = true }
+
+[features]
+python = ["dep:pyo3"]
+
+[profile.release]
+lto = true
+codegen-units = 1

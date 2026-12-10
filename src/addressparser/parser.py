@@ -89,4 +89,48 @@ class AddressParser:
         return out
 
 
-__all__ = ["AddressParser", "decode", "O"]
+__all__ = ["AddressParser", "TokenParser", "decode", "O"]
+
+
+class TokenParser:
+    """Reference (PyTorch) inference for token-level checkpoints. The native
+    runtime in rust/ is the fast path; this one exists to check parity."""
+
+    def __init__(self, model_dir, device="cpu", dequantize=False):
+        import torch
+
+        from .model import TokenTagger
+
+        ckpt = torch.load(os.path.join(model_dir, "model.pt"), map_location=device)
+        self.model = TokenTagger(**ckpt["config"])
+        self.model.load_state_dict(ckpt["state_dict"])
+        if dequantize:  # mimic the native runtime's int8 embedding table
+            w = self.model.emb.weight.data
+            scale = w.abs().amax(1, keepdim=True) / 127.0
+            scale[scale == 0] = 1.0
+            self.model.emb.weight.data = (w / scale).round().clamp(-127, 127) * scale
+        self.model.eval().to(device)
+        self.table = ckpt["config"]["table_size"]
+        self.device = device
+        self.torch = torch
+
+    def parse_spans(self, texts):
+        from .tokens import char_tags_from_tokens, token_features, tokenize
+        torch = self.torch
+        out = []
+        for text in texts:
+            text = re.sub(r"[\r\n]+", ", ", text)[:MAX_LEN]
+            toks = tokenize(text)
+            if not toks:
+                out.append([])
+                continue
+            feats = token_features(text, toks, self.table)
+            F = max(len(f) for f in feats)
+            x = torch.full((1, len(toks), F), self.table, dtype=torch.long)
+            for j, f in enumerate(feats):
+                x[0, j, : len(f)] = torch.tensor(f)
+            with torch.no_grad():
+                tags = self.model(x.to(self.device), torch.ones(1, len(toks), dtype=torch.bool, device=self.device))
+            tags = tags.argmax(-1)[0].tolist()
+            out.append(decode(text, char_tags_from_tokens(text, toks, tags)))
+        return out
