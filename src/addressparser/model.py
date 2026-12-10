@@ -4,6 +4,7 @@ Both share: char + case embeddings -> residual convolutions (local context,
 relative position) -> a sequence encoder -> per-character tag logits.
   arch="lstm":        BiLSTM encoder
   arch="transformer": pre-norm Transformer encoder with sinusoidal positions
+  arch="cnn":         dilated residual convolutions only (fast on CPU)
 """
 
 import math
@@ -41,6 +42,12 @@ class Tagger(nn.Module):
             self.lstm = nn.LSTM(conv, hidden, num_layers=layers, bidirectional=True, batch_first=True,
                                 dropout=dropout if layers > 1 else 0)
             out_dim = 2 * hidden
+        elif arch == "cnn":
+            # dilated residual convs: receptive field grows to ~2*sum(dilations) chars
+            dil = [(1, 2, 4, 8, 16)[i % 5] for i in range(layers)]
+            self.dconvs = nn.ModuleList([nn.Conv1d(conv, conv, 3, dilation=d, padding=d) for d in dil])
+            self.dnorms = nn.ModuleList([nn.LayerNorm(conv) for _ in dil])
+            out_dim = conv
         else:
             layer = nn.TransformerEncoderLayer(conv, heads, ff, dropout, activation="gelu",
                                                batch_first=True, norm_first=True)
@@ -56,7 +63,13 @@ class Tagger(nn.Module):
             y = torch.relu(conv(x))
             x = norm((x + y).transpose(1, 2)).transpose(1, 2)
         x = self.drop(x.transpose(1, 2))
-        if self.arch == "lstm":
+        if self.arch == "cnn":
+            x = x.transpose(1, 2)
+            for conv, norm in zip(self.dconvs, self.dnorms):
+                y = torch.relu(conv(x))
+                x = norm((x + y).transpose(1, 2)).transpose(1, 2)
+            x = x.transpose(1, 2)
+        elif self.arch == "lstm":
             if lengths is not None:
                 x = nn.utils.rnn.pack_padded_sequence(x, lengths.cpu(), batch_first=True, enforce_sorted=False)
                 x, _ = self.lstm(x)

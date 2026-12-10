@@ -19,6 +19,9 @@ build-backend = "uv_build"
 
 [dependency-groups]
 bench = [
+    "onnx>=1.23.2",
+    "onnxruntime>=1.32.0",
+    "onnxscript>=0.7.2",
     "postal>=1.1.11",
 ]
 train = [
