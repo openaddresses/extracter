@@ -1,4 +1,10 @@
 //! Python bindings: `addressparser_native.Parser`.
+//!
+//!     from addressparser_native import Parser
+//!     p = Parser("model.bin")
+//!     p.parse("10 Downing Street, London SW1A 2AA")       # [("house_number", "10"), ...]
+//!     p.parse_dict("10 Downing Street, London SW1A 2AA")  # {"house_number": "10", ...}
+//!     p.components("...")  # [{"label", "value", "start", "end"}]; text[start:end] == value
 
 use std::cell::RefCell;
 
@@ -39,7 +45,37 @@ impl PyParser {
         })
     }
 
-    /// Like parse() but returns (label, start, end) char offsets into the input.
+    /// {label: value}; a repeated label's values are joined with a space.
+    fn parse_dict<'py>(&self, py: Python<'py>, text: &str) -> PyResult<Bound<'py, pyo3::types::PyDict>> {
+        let mut s = self.scratch.borrow_mut();
+        let d = pyo3::types::PyDict::new(py);  // keeps input order
+        for c in self.inner.parse_with(text, &mut s) {
+            match d.get_item(c.label)? {
+                Some(v) => d.set_item(c.label, format!("{} {}", v.extract::<String>()?, c.value))?,
+                None => d.set_item(c.label, c.value)?,
+            }
+        }
+        Ok(d)
+    }
+
+    /// Components as dicts with label, value, start and end (str indices: text[start:end] == value).
+    fn components<'py>(&self, py: Python<'py>, text: &str) -> PyResult<Vec<Bound<'py, pyo3::types::PyDict>>> {
+        let mut s = self.scratch.borrow_mut();
+        self.inner
+            .parse_with(text, &mut s)
+            .into_iter()
+            .map(|c| {
+                let d = pyo3::types::PyDict::new(py);
+                d.set_item("label", c.label)?;
+                d.set_item("value", c.value)?;
+                d.set_item("start", c.start)?;
+                d.set_item("end", c.end)?;
+                Ok(d)
+            })
+            .collect()
+    }
+
+    /// Like parse() but returns (label, start, end) str offsets into the input.
     fn parse_spans(&self, text: &str) -> Vec<(&'static str, usize, usize)> {
         let mut s = self.scratch.borrow_mut();
         self.inner.parse_with(text, &mut s).into_iter().map(|c| (c.label, c.start, c.end)).collect()

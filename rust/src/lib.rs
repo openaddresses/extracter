@@ -16,6 +16,8 @@ mod model;
 mod python;
 #[cfg(target_arch = "wasm32")]
 mod wasm;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod capi;
 
 pub use model::{Model, Work};
 
@@ -343,13 +345,18 @@ pub(crate) struct Config {
     pub labels: Vec<String>,
 }
 
-/// One parsed component: label and the text it covers (char offsets into the input).
+/// One parsed component: its label and the slice of the input it covers.
+///
+/// `start`/`end` count Unicode code points and `start_byte`/`end_byte` count UTF-8
+/// bytes, both into the text exactly as given (`value == &text[start_byte..end_byte]`).
 #[derive(Debug, Clone, PartialEq)]
 pub struct Component {
     pub label: &'static str,
     pub value: String,
     pub start: usize,
     pub end: usize,
+    pub start_byte: usize,
+    pub end_byte: usize,
 }
 
 pub struct Parser {
@@ -362,6 +369,8 @@ pub struct Parser {
 #[derive(Default)]
 pub struct Scratch {
     chars: Vec<char>,
+    /// for each char in `chars`: (code point index, byte index, byte length) of the input char it came from
+    orig: Vec<(usize, usize, usize)>,
     toks: Vec<(usize, usize)>,
     folded: Vec<char>,
     feats: Vec<u32>,
@@ -398,23 +407,31 @@ impl Parser {
     pub fn parse_spans(&self, text: &str, s: &mut Scratch) -> usize {
         // newlines -> ", " (as the Python parser does), cap length
         s.chars.clear();
+        s.orig.clear();
         let mut in_nl = false;
-        for c in text.chars() {
+        let mut byte = 0;
+        for (cp, c) in text.chars().enumerate() {
+            let here = (cp, byte, c.len_utf8());
+            byte += c.len_utf8();
             if c == '\r' || c == '\n' {
                 if !in_nl {
                     s.chars.push(',');
                     s.chars.push(' ');
+                    s.orig.push(here);
+                    s.orig.push(here);
                 }
                 in_nl = true;
                 continue;
             }
             in_nl = false;
             s.chars.push(c);
+            s.orig.push(here);
             if s.chars.len() >= MAX_LEN {
                 break;
             }
         }
         s.chars.truncate(MAX_LEN);
+        s.orig.truncate(MAX_LEN);
         tokenize(&s.chars, &mut s.toks);
         if s.toks.is_empty() {
             s.spans.clear();
@@ -457,11 +474,18 @@ impl Parser {
         self.parse_spans(text, s);
         s.spans
             .iter()
-            .map(|&(l, a, b)| Component {
-                label: self.labels[l],
-                value: s.chars[a..b].iter().collect(),
-                start: a,
-                end: b,
+            .map(|&(l, a, b)| {
+                let (start, start_byte, _) = s.orig[a];
+                let (last, last_byte, last_len) = s.orig[b - 1];
+                let end_byte = last_byte + last_len;
+                Component {
+                    label: self.labels[l],
+                    value: text[start_byte..end_byte].to_string(),
+                    start,
+                    end: last + 1,
+                    start_byte,
+                    end_byte,
+                }
             })
             .collect()
     }
@@ -475,6 +499,19 @@ impl Parser {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn offsets_point_into_the_original_text() {
+        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../checkpoints/tok-v3/model.bin");
+        let Ok(p) = Parser::from_file(path) else { return };  // model not present in CI
+        for text in ["10 Downing Street\nLondon SW1A 2AA", "Straße 5\r\n\r\n10115 Berlin", "東京都千代田区千代田1-1"] {
+            for c in p.parse(text) {
+                assert_eq!(&text[c.start_byte..c.end_byte], c.value);
+                let cps: String = text.chars().skip(c.start).take(c.end - c.start).collect();
+                assert_eq!(cps, c.value);
+            }
+        }
+    }
 
     #[test]
     fn tokenizes_like_python() {

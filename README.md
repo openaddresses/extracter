@@ -86,9 +86,13 @@ Three test sets:
 
 Matching ignores case, spacing and punctuation, because libpostal normalizes its output.
 
+## Libraries
+
+Python, JavaScript, Rust, C, C++, Go and Java libraries all run the same Rust core and model
+file; see [bindings/README.md](bindings/README.md).
+
 ## Browser playground
 
-`web/` holds an interactive page that runs the parser in the browser: the Rust runtime
-compiled to WebAssembly with a 4-bit copy of the model embedded, in one self-contained
-HTML file. `web/build.sh` builds it into `web/dist/index.html`; `web/publish_pages.sh`
-builds it and pushes it to the `gh-pages` branch for GitHub Pages.
+<https://openaddresses.github.io/extracter/> runs the parser in the browser through the
+JavaScript library. `web/build.sh` builds it into `web/dist` (page, library, wasm and
+`model.bin`); `web/publish_pages.sh` builds it and pushes `web/dist` to the `gh-pages` branch.

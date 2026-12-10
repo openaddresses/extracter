@@ -7,7 +7,7 @@ license = "MIT"
 
 [lib]
 name = "addressparser"
-crate-type = ["rlib", "cdylib"]
+crate-type = ["rlib", "cdylib", "staticlib"]
 
 [dependencies]
 serde = { version = "1", features = ["derive"] }

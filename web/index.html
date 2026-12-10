@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Address parser playground</title>
-<meta name="claude:search" content="An interactive playground for a small multilingual address parser that runs in the browser with WebAssembly. Type or pick an address and it is marked up like a sorted envelope, with each part (house number, street, unit, city, region, postcode, country) highlighted and labelled. Also shows per-token model confidence and a batch mode that times many addresses at once.">
+<meta name="claude:search" content="An interactive playground for a small multilingual address parser that runs in the browser with WebAssembly. Type or pick an address and it is marked up like a sorted envelope, with each part (house number, street, unit, city, region, postcode, country) highlighted and labelled. Also shows per-token model confidence, a batch mode that times many addresses at once, and code samples for using the parser from Python, JavaScript, Rust, Go, Java, C++ and C.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800&family=Courier+Prime:wght@400;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -79,6 +79,16 @@ pre{overflow-x:auto;background:var(--bg);border:1px solid var(--line);border-rad
 .legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;margin-top:10px;color:var(--mute)}
 .legend b{color:var(--c);font-weight:600}
 .legend b::before{content:"";display:inline-block;width:10px;height:10px;border-radius:2px;background:var(--c);margin-right:6px;vertical-align:-1px}
+.use{background:var(--panel);border-top:1px solid var(--line)}
+.links{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 18px}
+a.b{display:inline-flex;align-items:center;text-decoration:none}
+.tabs{display:flex;flex-wrap:wrap;gap:4px;border-bottom:1px solid var(--line)}
+.tab{font:600 15px Inter,sans-serif;min-height:44px;padding:0 16px;border:0;border-bottom:3px solid transparent;background:none;color:var(--mute);cursor:pointer}
+.tab[aria-selected=true]{color:var(--ink);border-bottom-color:var(--air)}
+.tab:focus-visible{outline:3px solid var(--air);outline-offset:-3px}
+.codebox{position:relative}
+pre.code{max-height:none;margin:0;border-top:0;border-radius:0 0 6px 6px;padding:16px;font:14px/1.55 ui-monospace,SFMono-Regular,Menlo,monospace}
+.copycode{position:absolute;top:8px;right:8px}
 footer{color:var(--mute);font-size:14px}
 footer a{color:var(--air)}
 @media(max-width:760px){.grid{grid-template-columns:minmax(0,1fr)}}
@@ -95,7 +105,7 @@ footer a{color:var(--air)}
     <p>The OpenAddresses token model, compiled to WebAssembly and running in this tab. Type any address; nothing leaves your browser.</p>
    </div>
    <div class="facts">
-    <div class="fact"><b id="f-size">8.8 MB</b><span>4-bit model</span></div>
+    <div class="fact"><b id="f-size">18.3 MB</b><span>int8 model</span></div>
     <div class="fact"><b id="f-lat">…</b><span>per parse, this browser</span></div>
    </div>
   </div>
@@ -115,7 +125,7 @@ footer a{color:var(--air)}
  <div class="wrap grid">
   <div>
    <h2>Components</h2>
-   <p class="note">Offsets count Unicode code points. Copy gives the JSON the parser returns.</p>
+   <p class="note">Offsets index into the text as typed (JavaScript string indices), so text.slice(start, end) gives the value.</p>
    <div class="panel">
     <table><thead><tr><th>Label</th><th>Value</th></tr></thead><tbody id="comps"></tbody></table>
     <div class="row"><button class="b" id="copy" type="button">Copy JSON</button><span class="note" id="copied" style="margin:0"></span></div>
@@ -141,13 +151,88 @@ footer a{color:var(--air)}
  </div>
 </section>
 
+<section class="band use">
+ <div class="wrap">
+  <h2>Use it in your code</h2>
+  <p class="note">One model file, the same Rust core everywhere: a C interface with thin wrappers for each language, and this WebAssembly build for JavaScript. Every library returns the components in input order with offsets into your string.</p>
+  <div class="links"><a class="b p" href="model.bin" download>Download model.bin (18.3 MB)</a><a class="b" href="https://github.com/openaddresses/extracter">Source on GitHub</a><a class="b" href="https://github.com/openaddresses/extracter/tree/main/bindings">Library docs</a></div>
+  <div class="tabs" role="tablist" aria-label="Language"><button class="tab" type="button" role="tab" id="tab-0" aria-selected="true" aria-controls="code-0">Python</button><button class="tab" type="button" role="tab" id="tab-1" aria-selected="false" aria-controls="code-1">JavaScript</button><button class="tab" type="button" role="tab" id="tab-2" aria-selected="false" aria-controls="code-2">Rust</button><button class="tab" type="button" role="tab" id="tab-3" aria-selected="false" aria-controls="code-3">Go</button><button class="tab" type="button" role="tab" id="tab-4" aria-selected="false" aria-controls="code-4">Java</button><button class="tab" type="button" role="tab" id="tab-5" aria-selected="false" aria-controls="code-5">C++</button><button class="tab" type="button" role="tab" id="tab-6" aria-selected="false" aria-controls="code-6">C</button></div>
+  <div class="codebox"><pre class="code" id="code-0" role="tabpanel" aria-labelledby="tab-0"><code># from a clone of https://github.com/openaddresses/extracter
+#   pip install maturin &amp;&amp; maturin develop --release -m rust/Cargo.toml
+from addressparser_native import Parser
+
+parser = Parser(&quot;model.bin&quot;)
+parser.parse_dict(&quot;10 Downing Street, London SW1A 2AA&quot;)
+# {&#x27;house_number&#x27;: &#x27;10&#x27;, &#x27;street&#x27;: &#x27;Downing Street&#x27;, &#x27;city&#x27;: &#x27;London&#x27;, &#x27;postcode&#x27;: &#x27;SW1A 2AA&#x27;}
+parser.components(&quot;10 Downing Street, London SW1A 2AA&quot;)
+# [{&#x27;label&#x27;: &#x27;house_number&#x27;, &#x27;value&#x27;: &#x27;10&#x27;, &#x27;start&#x27;: 0, &#x27;end&#x27;: 2}, ...]
+parser.parse_many(lines)  # releases the GIL</code></pre><pre class="code" id="code-1" role="tabpanel" aria-labelledby="tab-1" hidden><code>// browsers and Node; the module loads addressparser.wasm from beside itself
+import { AddressParser } from &quot;https://openaddresses.github.io/extracter/addressparser.mjs&quot;;
+
+const parser = await AddressParser.load({ model: &quot;https://openaddresses.github.io/extracter/model.bin&quot; });
+parser.parseMap(&quot;10 Downing Street, London SW1A 2AA&quot;);
+// { house_number: &quot;10&quot;, street: &quot;Downing Street&quot;, city: &quot;London&quot;, postcode: &quot;SW1A 2AA&quot; }
+parser.parse(&quot;10 Downing Street, London SW1A 2AA&quot;);
+// [{ label: &quot;house_number&quot;, value: &quot;10&quot;, start: 0, end: 2 }, ...]
+
+// Node: pass bytes instead of URLs
+// AddressParser.load({ model: fs.readFileSync(&quot;model.bin&quot;) })</code></pre><pre class="code" id="code-2" role="tabpanel" aria-labelledby="tab-2" hidden><code># Cargo.toml
+[dependencies]
+addressparser = { git = &quot;https://github.com/openaddresses/extracter&quot; }
+
+// main.rs
+let parser = addressparser::Parser::from_file(&quot;model.bin&quot;)?;
+for c in parser.parse(&quot;10 Downing Street, London SW1A 2AA&quot;) {
+    println!(&quot;{} = {}&quot;, c.label, c.value);  // also c.start, c.end, c.start_byte, c.end_byte
+}</code></pre><pre class="code" id="code-3" role="tabpanel" aria-labelledby="tab-3" hidden><code>// build the native library first:
+//   cargo build --release --manifest-path rust/Cargo.toml
+//   export CGO_LDFLAGS=&quot;-L$PWD/rust/target/release&quot;
+import addressparser &quot;github.com/openaddresses/extracter/bindings/go&quot;
+
+p, err := addressparser.Open(&quot;model.bin&quot;)
+if err != nil {
+    log.Fatal(err)
+}
+defer p.Close()
+fmt.Println(p.ParseMap(&quot;10 Downing Street, London SW1A 2AA&quot;))
+// map[city:London house_number:10 postcode:SW1A 2AA street:Downing Street]
+// p.Parse(...) gives []Component{Label, Value, Start, End, StartByte, EndByte}; safe for concurrent use</code></pre><pre class="code" id="code-4" role="tabpanel" aria-labelledby="tab-4" hidden><code>// bindings/java (Java 8+, JNA); run with -Djna.library.path=rust/target/release
+import org.openaddresses.addressparser.AddressParser;
+
+try (AddressParser parser = AddressParser.open(&quot;model.bin&quot;)) {
+    Map&lt;String, String&gt; fields = parser.parseMap(&quot;10 Downing Street, London SW1A 2AA&quot;);
+    // {house_number=10, street=Downing Street, city=London, postcode=SW1A 2AA}
+    for (Component c : parser.parse(&quot;10 Downing Street, London SW1A 2AA&quot;))
+        System.out.println(c.label + &quot; = &quot; + c.value);
+}</code></pre><pre class="code" id="code-5" role="tabpanel" aria-labelledby="tab-5" hidden><code>// bindings/cpp/addressparser.hpp (header-only, C++17); link with -laddressparser
+#include &quot;addressparser.hpp&quot;
+
+addressparser::Parser parser(&quot;model.bin&quot;);
+for (const auto &amp;c : parser.parse(&quot;10 Downing Street, London SW1A 2AA&quot;))
+    std::cout &lt;&lt; c.label &lt;&lt; &quot; = &quot; &lt;&lt; c.value &lt;&lt; &quot;\n&quot;;
+auto fields = parser.parse_map(&quot;10 Downing Street, London SW1A 2AA&quot;);  // std::map</code></pre><pre class="code" id="code-6" role="tabpanel" aria-labelledby="tab-6" hidden><code>/* bindings/c/addressparser.h; link with -laddressparser */
+#include &quot;addressparser.h&quot;
+
+char *err = NULL;
+ap_parser *p = ap_parser_open(&quot;model.bin&quot;, &amp;err);
+if (!p) { fprintf(stderr, &quot;%s\n&quot;, err); ap_string_free(err); return 1; }
+const char *s = &quot;10 Downing Street, London SW1A 2AA&quot;;
+ap_result *r = ap_parse(p, s, strlen(s));
+for (size_t i = 0; i &lt; ap_result_len(r); i++) {
+    ap_component c = ap_result_get(r, i);
+    printf(&quot;%s = %s\n&quot;, c.label, c.value);
+}
+ap_result_free(r);
+ap_parser_free(p);</code></pre><button class="b copycode" id="copycode" type="button">Copy</button></div>
+ </div>
+</section>
+
 <footer class="band" style="padding-top:0">
- <div class="wrap">Token tagger trained on OpenAddresses and All the Places data: hashed token features, four dilated convolution layers. This page carries a 4-bit copy of the embeddings (the native build uses int8; accuracy is within 0.1 point on held-out data). The same Rust code runs natively at about 50 µs per address; browsers add WebAssembly and JSON overhead.</div>
+ <div class="wrap">Token tagger trained on OpenAddresses and All the Places data: hashed token features, four dilated convolution layers, int8 embeddings. Natively it parses an address in about 50 µs; in the browser, WebAssembly and the token details shown above add some overhead.</div>
 </footer>
 
-<script type="application/octet-stream" id="wasm-b64">@@WASM@@</script>
-<script type="application/octet-stream" id="model-b64">@@MODEL@@</script>
-<script>
+<script type="module">
+import { AddressParser } from "./addressparser.mjs";
 {
 const LABELS = ["name","house_number","street","unit","district","city","region","postcode","country"];
 const NICE = {name:"name",house_number:"house number",street:"street",unit:"unit",district:"district",city:"city",region:"region",postcode:"postcode",country:"country"};
@@ -223,7 +308,6 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const cvar = l => `--c:var(--c-${LABELS.includes(l) ? l : "country"})`;
 const store = {get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
-const enc = new TextEncoder(), dec = new TextDecoder();
 let X = null, last = null;
 
 $("chips").innerHTML = EXAMPLES.map(([cc, t], i) => `<button class="chip" type="button" data-i="${i}"><i>${cc}</i>${esc(t.length > 26 ? t.slice(0, 25) + "…" : t)}</button>`).join("");
@@ -231,23 +315,21 @@ $("legend").innerHTML = LABELS.map(l => `<b style="${cvar(l)}">${NICE[l]}</b>`).
 $("batch").value = store.get("ap.batch") || GOLD;
 const saved = store.get("ap.q"); if (saved) $("q").value = saved;
 
+// raw shape used below: components [label, value, start, end], tokens [start, end, [[tag, p], ...]];
+// offsets are JavaScript string indices into the text as typed
 function parse(text) {
-  const b = enc.encode(text), p = X.ap_alloc(b.length);
-  new Uint8Array(X.memory.buffer, p, b.length).set(b);
-  const n = X.ap_parse(p, b.length);
-  X.ap_free(p, b.length);
-  return JSON.parse(dec.decode(new Uint8Array(X.memory.buffer, X.ap_out_ptr(), n)));
+  const r = X.explain(text);
+  return {components: r.components.map(c => [c.label, c.value, c.start, c.end]),
+          tokens: r.tokens.map(t => [t.start, t.end, t.tags.map(x => [x.tag, x.p])])};
 }
-// the parser turns newlines into ", " before tagging; mirror that so offsets line up
-const norm = t => t.replace(/[\r\n]+/g, ", ");
 
 function segments(text, comps) {
-  const cps = Array.from(text), out = []; let pos = 0;
+  const out = []; let pos = 0;
   for (const [l, , a, b] of comps) {
-    if (a > pos) out.push([null, cps.slice(pos, a).join("")]);
-    out.push([l, cps.slice(a, b).join("")]); pos = b;
+    if (a > pos) out.push([null, text.slice(pos, a)]);
+    out.push([l, text.slice(a, b)]); pos = b;
   }
-  if (pos < cps.length) out.push([null, cps.slice(pos).join("")]);
+  if (pos < text.length) out.push([null, text.slice(pos)]);
   return out;
 }
 
@@ -259,7 +341,7 @@ function timeIt(text) {
 
 function render() {
   if (!X) return;
-  const text = norm($("q").value);
+  const text = $("q").value;
   store.set("ap.q", $("q").value);
   const r = parse(text); last = r;
   $("marked").innerHTML = text.trim() ? segments(text, r.components).map(([l, s]) => l
@@ -268,10 +350,9 @@ function render() {
   $("comps").innerHTML = r.components.length ? r.components.map(([l, v]) => `<tr style="${cvar(l)}"><td class="lab">${NICE[l] || esc(l)}</td><td class="val">${esc(v)}</td></tr>`).join("")
     : `<tr><td colspan="2" class="note">No components found.</td></tr>`;
   $("json").textContent = JSON.stringify(r.components.map(([label, value, start, end]) => ({label, value, start, end})), null, 1);
-  const cps = Array.from(text);
   $("toks").innerHTML = r.tokens.map(([a, b, top]) => {
     const [tag, p] = top[0], lab = tag === "O" ? "country" : tag.slice(2), alt = top[1];
-    return `<div class="w" title="${esc(cps.slice(a, b).join(""))}">${esc(cps.slice(a, b).join(""))}</div>
+    return `<div class="w" title="${esc(text.slice(a, b))}">${esc(text.slice(a, b))}</div>
       <div class="bar" style="${cvar(lab)}"><i style="width:${(p * 100).toFixed(1)}%"></i><span>${esc(tag)} ${(p * 100).toFixed(1)}% <em>· ${esc(alt[0])} ${(alt[1] * 100).toFixed(1)}%</em></span></div>`;
   }).join("") || `<span class="note">No tokens.</span>`;
   if (text.trim()) $("f-lat").textContent = `${Math.round(timeIt(text))} µs`;
@@ -298,6 +379,20 @@ $("copy").addEventListener("click", async () => {
   try { await navigator.clipboard.writeText($("json").textContent); $("copied").textContent = "Copied"; }
   catch (e) { $("copied").textContent = "Copy was blocked; select the JSON below instead"; }
 });
+document.querySelector(".tabs").addEventListener("click", e => {
+  const t = e.target.closest(".tab"); if (!t) return;
+  for (const b of document.querySelectorAll(".tab")) {
+    const on = b === t; b.setAttribute("aria-selected", on); $(b.getAttribute("aria-controls")).hidden = !on;
+  }
+  try { localStorage.setItem("ap.lang", t.id); } catch (e) {}
+});
+try { const t = localStorage.getItem("ap.lang"); if (t && $(t)) $(t).click(); } catch (e) {}
+$("copycode").addEventListener("click", async () => {
+  const pre = document.querySelector("pre.code:not([hidden])");
+  try { await navigator.clipboard.writeText(pre.textContent); $("copycode").textContent = "Copied"; }
+  catch (e) { $("copycode").textContent = "Blocked"; }
+  setTimeout(() => { $("copycode").textContent = "Copy"; }, 1500);
+});
 $("copyb").addEventListener("click", async () => {
   batchResults = batchResults || runBatch();
   if (!batchResults) return;
@@ -306,51 +401,12 @@ $("copyb").addEventListener("click", async () => {
   catch (e) { $("bstat").textContent = "Copy was blocked by the browser"; }
 });
 
-// The parser (wasm) and a 4-bit model are embedded below as base64 in non-executing
-// <script type="application/octet-stream"> blocks (web/build.sh fills them in), so the
-// page is one self-contained file.
-function b64(id) {
-  const s = document.getElementById(id).textContent.trim(), bin = atob(s), out = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
-  return out;
-}
-async function gunzip(bytes) {
-  return new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer());
-}
-// rebuild an ordinary model.bin from the packed form (see web/pack_model.py)
-function unpack(p) {
-  const dv = new DataView(p.buffer, p.byteOffset), mlen = dv.getUint32(0, true);
-  const meta = JSON.parse(dec.decode(p.subarray(4, 4 + mlen))), body = p.subarray(4 + mlen);
-  const out = new Uint8Array(meta.total), qo = meta.q_offset, n = meta.q_len;
-  out.set(body.subarray(0, qo), 0);
-  let rest;
-  if (meta.nibbles) {
-    const q = body.subarray(qo, qo + n / 2), d = new Int8Array(out.buffer, qo, n);
-    for (let i = 0; i < n / 2; i++) { const b = q[i]; d[2 * i] = (b & 15) - 8; d[2 * i + 1] = (b >> 4) - 8; }
-    rest = body.subarray(qo + n / 2);
-  } else {
-    out.set(body.subarray(qo, qo + n), qo);
-    rest = body.subarray(qo + n);
-  }
-  out.set(rest, qo + n);
-  return out;
-}
-
 (async () => {
   try {
     const mb = n => (n / 1e6).toFixed(1);
-    await new Promise(r => setTimeout(r, 0));  // let the first paint happen
-    const packed = b64("model-b64");
-    $("loading").textContent = "Unpacking model…";
-    const model = unpack(await gunzip(packed));
-    const wasm = b64("wasm-b64"), wasmLen = wasm.length;
-    $("f-size").textContent = `${mb(packed.length)} MB`;
-    const {instance} = await WebAssembly.instantiate(wasm.subarray(0, wasmLen), {});
-    const x = instance.exports, p = x.ap_alloc(model.length);
-    new Uint8Array(x.memory.buffer, p, model.length).set(model);
-    const err = x.ap_load(p, model.length);
-    x.ap_free(p, model.length);
-    if (err) throw new Error(dec.decode(new Uint8Array(x.memory.buffer, x.ap_out_ptr(), err)));
+    const x = await AddressParser.load({model: "model.bin", onProgress: (got, total) => {
+      $("loading").textContent = `Loading model ${mb(got)}${total ? " / " + mb(total) : ""} MB…`;
+    }});
     X = x;
     $("q").dispatchEvent(new Event("input"));
     batchResults = runBatch();

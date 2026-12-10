@@ -72,7 +72,7 @@ pub extern "C" fn ap_load_embedded() -> usize {
 /// Parse UTF-8 text. Result JSON:
 /// {"components":[[label,value,start,end],...],
 ///  "tokens":[[start,end,[[tag,prob],...top 3]],...]}
-/// Offsets count Unicode code points of the (newline-normalized) text.
+/// Offsets count Unicode code points of the text as given.
 ///
 /// # Safety
 /// `p..p+n` must be readable UTF-8.
@@ -84,16 +84,12 @@ pub unsafe extern "C" fn ap_parse(p: *const u8, n: usize) -> usize {
         let Some(State { parser, scratch }) = st.as_mut() else {
             return r#"{"error":"model not loaded"}"#.to_string();
         };
-        parser.parse_spans(&text, scratch);
-        let labels = parser.labels();
-        let comps: Vec<serde_json::Value> = scratch
-            .spans
-            .iter()
-            .map(|&(l, a, b)| {
-                let v: String = scratch.chars[a..b].iter().collect();
-                serde_json::json!([labels[l], v, a, b])
-            })
+        let comps: Vec<serde_json::Value> = parser
+            .parse_with(&text, scratch)
+            .into_iter()
+            .map(|c| serde_json::json!([c.label, c.value, c.start, c.end]))
             .collect();
+        let labels = parser.labels();
         let n_tags = 1 + 2 * labels.len();
         let tag_name = |t: usize| -> String {
             if t == 0 {
@@ -108,6 +104,8 @@ pub unsafe extern "C" fn ap_parse(p: *const u8, n: usize) -> usize {
             .iter()
             .enumerate()
             .map(|(i, &(a, b))| {
+                // token offsets in input code points, like the components
+                let (a, b) = (scratch.orig[a].0, scratch.orig[b - 1].0 + 1);
                 let row = &logits[i * n_tags..(i + 1) * n_tags];
                 let m = row.iter().cloned().fold(f32::NEG_INFINITY, f32::max);
                 let z: f32 = row.iter().map(|x| (x - m).exp()).sum();

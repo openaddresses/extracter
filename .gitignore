@@ -6,3 +6,5 @@ __pycache__/
 checkpoints/
 rust/target/
 web/dist/
+bindings/js/addressparser.wasm
+bindings/java/target/

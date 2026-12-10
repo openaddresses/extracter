@@ -1,0 +1,12 @@
+{
+  "name": "@openaddresses/addressparser",
+  "version": "0.1.0",
+  "description": "Split postal addresses into labelled components; WebAssembly, runs in browsers and Node",
+  "type": "module",
+  "main": "addressparser.mjs",
+  "exports": "./addressparser.mjs",
+  "files": ["addressparser.mjs", "addressparser.wasm"],
+  "scripts": { "build": "../../web/build.sh --wasm-only", "test": "node test.mjs" },
+  "license": "MIT",
+  "repository": "github:openaddresses/extracter"
+}

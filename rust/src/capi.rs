@@ -1,0 +1,171 @@
+//! C ABI for bindings in other languages (C, C++, Go, Java, ...). See bindings/c/addressparser.h.
+//!
+//! A parser is immutable after loading and safe to share between threads; each
+//! `ap_parse` call uses its own scratch space. Results own their strings until
+//! `ap_result_free`.
+
+use std::ffi::{c_char, CStr, CString};
+use std::ptr;
+
+use crate::{Component, Parser};
+
+pub struct ApParser(Parser);
+
+pub struct ApResult {
+    comps: Vec<Component>,
+    labels: Vec<CString>,
+    values: Vec<CString>,
+}
+
+/// One component. Strings are NUL-terminated UTF-8 owned by the result.
+#[repr(C)]
+pub struct ApComponent {
+    pub label: *const c_char,
+    pub value: *const c_char,
+    /// offsets into the input, in Unicode code points
+    pub start: usize,
+    pub end: usize,
+    /// offsets into the input, in UTF-8 bytes
+    pub start_byte: usize,
+    pub end_byte: usize,
+}
+
+fn set_err(err: *mut *mut c_char, msg: String) {
+    if !err.is_null() {
+        let msg = CString::new(msg.replace('\0', " ")).unwrap();
+        unsafe { *err = msg.into_raw() };
+    }
+}
+
+/// Library version, e.g. "0.1.0". Static string; do not free.
+#[no_mangle]
+pub extern "C" fn ap_version() -> *const c_char {
+    concat!(env!("CARGO_PKG_VERSION"), "\0").as_ptr() as *const c_char
+}
+
+/// Load a model.bin from a file path. On failure returns NULL and, if `err` is not
+/// NULL, sets `*err` to a message to release with `ap_string_free`.
+///
+/// # Safety
+/// `path` must be a NUL-terminated string.
+#[no_mangle]
+pub unsafe extern "C" fn ap_parser_open(path: *const c_char, err: *mut *mut c_char) -> *mut ApParser {
+    if path.is_null() {
+        set_err(err, "path is NULL".into());
+        return ptr::null_mut();
+    }
+    let path = CStr::from_ptr(path).to_string_lossy().into_owned();
+    match Parser::from_file(&path) {
+        Ok(p) => Box::into_raw(Box::new(ApParser(p))),
+        Err(e) => {
+            set_err(err, e);
+            ptr::null_mut()
+        }
+    }
+}
+
+/// Load a model from bytes in memory (copied; the buffer can be freed afterwards).
+///
+/// # Safety
+/// `data..data+len` must be readable.
+#[no_mangle]
+pub unsafe extern "C" fn ap_parser_from_bytes(data: *const u8, len: usize, err: *mut *mut c_char) -> *mut ApParser {
+    if data.is_null() {
+        set_err(err, "data is NULL".into());
+        return ptr::null_mut();
+    }
+    match Parser::from_bytes(std::slice::from_raw_parts(data, len)) {
+        Ok(p) => Box::into_raw(Box::new(ApParser(p))),
+        Err(e) => {
+            set_err(err, e);
+            ptr::null_mut()
+        }
+    }
+}
+
+/// # Safety
+/// `p` must come from `ap_parser_open`/`ap_parser_from_bytes` (or be NULL), freed once.
+#[no_mangle]
+pub unsafe extern "C" fn ap_parser_free(p: *mut ApParser) {
+    if !p.is_null() {
+        drop(Box::from_raw(p));
+    }
+}
+
+/// Parse `len` bytes of UTF-8 text (invalid sequences are replaced). Never returns NULL
+/// for a valid parser. Release with `ap_result_free`.
+///
+/// # Safety
+/// `p` must be a live parser; `text..text+len` must be readable.
+#[no_mangle]
+pub unsafe extern "C" fn ap_parse(p: *const ApParser, text: *const c_char, len: usize) -> *mut ApResult {
+    if p.is_null() {
+        return ptr::null_mut();
+    }
+    let bytes = if text.is_null() { &[][..] } else { std::slice::from_raw_parts(text as *const u8, len) };
+    let text = String::from_utf8_lossy(bytes);
+    let comps = (*p).0.parse(&text);
+    let labels = comps.iter().map(|c| CString::new(c.label).unwrap()).collect();
+    let values = comps.iter().map(|c| CString::new(c.value.replace('\0', " ")).unwrap()).collect();
+    Box::into_raw(Box::new(ApResult { comps, labels, values }))
+}
+
+/// Number of components in a result.
+///
+/// # Safety
+/// `r` must be a live result or NULL.
+#[no_mangle]
+pub unsafe extern "C" fn ap_result_len(r: *const ApResult) -> usize {
+    if r.is_null() {
+        0
+    } else {
+        (*r).comps.len()
+    }
+}
+
+/// Component `i` (0-based, in input order). Its strings live until `ap_result_free`.
+/// Out-of-range `i` gives a component with NULL strings.
+///
+/// # Safety
+/// `r` must be a live result.
+#[no_mangle]
+pub unsafe extern "C" fn ap_result_get(r: *const ApResult, i: usize) -> ApComponent {
+    match r.as_ref().and_then(|r| r.comps.get(i).map(|c| (r, c))) {
+        Some((r, c)) => ApComponent {
+            label: r.labels[i].as_ptr(),
+            value: r.values[i].as_ptr(),
+            start: c.start,
+            end: c.end,
+            start_byte: c.start_byte,
+            end_byte: c.end_byte,
+        },
+        None => ApComponent {
+            label: ptr::null(),
+            value: ptr::null(),
+            start: 0,
+            end: 0,
+            start_byte: 0,
+            end_byte: 0,
+        },
+    }
+}
+
+/// # Safety
+/// `r` must come from `ap_parse` (or be NULL), freed once.
+#[no_mangle]
+pub unsafe extern "C" fn ap_result_free(r: *mut ApResult) {
+    if !r.is_null() {
+        drop(Box::from_raw(r));
+    }
+}
+
+/// Release an error string.
+///
+/// # Safety
+/// `s` must come from this library (or be NULL), freed once.
+#[no_mangle]
+pub unsafe extern "C" fn ap_string_free(s: *mut c_char) {
+    if !s.is_null() {
+        drop(CString::from_raw(s));
+    }
+}

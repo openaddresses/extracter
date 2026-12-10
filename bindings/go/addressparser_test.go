@@ -1,0 +1,75 @@
+package addressparser
+
+import (
+	"os"
+	"sync"
+	"testing"
+)
+
+// Set AP_MODEL to a model.bin to run these tests.
+func open(t *testing.T) *Parser {
+	path := os.Getenv("AP_MODEL")
+	if path == "" {
+		t.Skip("AP_MODEL not set")
+	}
+	p, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return p
+}
+
+func TestParse(t *testing.T) {
+	p := open(t)
+	defer p.Close()
+	text := "1600 Pennsylvania Ave NW, Washington, DC 20500"
+	got := p.ParseMap(text)
+	want := map[string]string{"house_number": "1600", "street": "Pennsylvania Ave NW", "city": "Washington", "region": "DC", "postcode": "20500"}
+	for k, v := range want {
+		if got[k] != v {
+			t.Errorf("%s: got %q want %q (all: %v)", k, got[k], v, got)
+		}
+	}
+	for _, c := range p.Parse("Straße 5\n10115 Berlin") {
+		if "Straße 5\n10115 Berlin"[c.StartByte:c.EndByte] != c.Value {
+			t.Errorf("byte offsets wrong for %+v", c)
+		}
+	}
+}
+
+func TestConcurrent(t *testing.T) {
+	p := open(t)
+	defer p.Close()
+	var wg sync.WaitGroup
+	for i := 0; i < 8; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for j := 0; j < 200; j++ {
+				if len(p.Parse("10 Downing Street, London SW1A 2AA")) != 4 {
+					t.Error("unexpected parse")
+					return
+				}
+			}
+		}()
+	}
+	wg.Wait()
+}
+
+func TestOpenError(t *testing.T) {
+	if _, err := Open("/does/not/exist.bin"); err == nil {
+		t.Fatal("expected error")
+	}
+}
+
+func BenchmarkParse(b *testing.B) {
+	path := os.Getenv("AP_MODEL")
+	if path == "" {
+		b.Skip("AP_MODEL not set")
+	}
+	p, _ := Open(path)
+	defer p.Close()
+	for i := 0; i < b.N; i++ {
+		p.Parse("350 5th Ave Suite 3400 New York NY 10118")
+	}
+}

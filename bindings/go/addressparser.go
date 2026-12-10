@@ -1,0 +1,129 @@
+// Package addressparser splits a postal address into labelled components
+// (name, house_number, street, unit, district, city, region, postcode, country).
+//
+// It wraps the Rust runtime's C interface through cgo, so the native library must
+// be built first (cargo build --release --manifest-path rust/Cargo.toml) and be
+// findable by the linker, e.g.
+//
+//	CGO_LDFLAGS="-L/path/to/rust/target/release" go build
+//
+//	p, err := addressparser.Open("model.bin")
+//	if err != nil { ... }
+//	defer p.Close()
+//	for _, c := range p.Parse("10 Downing Street, London SW1A 2AA") {
+//		fmt.Println(c.Label, c.Value)
+//	}
+//
+// A Parser is safe for concurrent use.
+package addressparser
+
+/*
+#cgo CFLAGS: -I${SRCDIR}/../c
+#cgo LDFLAGS: -laddressparser
+#include <stdlib.h>
+#include "addressparser.h"
+*/
+import "C"
+
+import (
+	"errors"
+	"runtime"
+	"unsafe"
+)
+
+// Component is one labelled part of an address.
+type Component struct {
+	Label string // name, house_number, street, unit, district, city, region, postcode, country
+	Value string // the input text it covers; equals input[StartByte:EndByte]
+	// Start and End are offsets into the input in Unicode code points (runes).
+	Start, End int
+	// StartByte and EndByte are offsets into the input in bytes.
+	StartByte, EndByte int
+}
+
+// Parser holds a loaded model.
+type Parser struct {
+	p *C.ap_parser
+}
+
+func wrap(p *C.ap_parser, cerr *C.char) (*Parser, error) {
+	if p == nil {
+		msg := "failed to load model"
+		if cerr != nil {
+			msg = C.GoString(cerr)
+			C.ap_string_free(cerr)
+		}
+		return nil, errors.New("addressparser: " + msg)
+	}
+	parser := &Parser{p: p}
+	runtime.SetFinalizer(parser, (*Parser).Close)
+	return parser, nil
+}
+
+// Open loads a model.bin from disk.
+func Open(path string) (*Parser, error) {
+	cpath := C.CString(path)
+	defer C.free(unsafe.Pointer(cpath))
+	var cerr *C.char
+	return wrap(C.ap_parser_open(cpath, &cerr), cerr)
+}
+
+// FromBytes loads a model from memory (the bytes are copied).
+func FromBytes(model []byte) (*Parser, error) {
+	if len(model) == 0 {
+		return nil, errors.New("addressparser: empty model")
+	}
+	var cerr *C.char
+	return wrap(C.ap_parser_from_bytes((*C.uint8_t)(unsafe.Pointer(&model[0])), C.size_t(len(model)), &cerr), cerr)
+}
+
+// Close releases the model. Calling Parse after Close panics.
+func (p *Parser) Close() error {
+	if p.p != nil {
+		C.ap_parser_free(p.p)
+		p.p = nil
+		runtime.SetFinalizer(p, nil)
+	}
+	return nil
+}
+
+// Parse returns the components of an address in input order.
+func (p *Parser) Parse(text string) []Component {
+	if p.p == nil {
+		panic("addressparser: Parse on closed Parser")
+	}
+	var ctext *C.char
+	if len(text) > 0 {
+		ctext = (*C.char)(unsafe.Pointer(unsafe.StringData(text)))
+	}
+	r := C.ap_parse(p.p, ctext, C.size_t(len(text)))
+	runtime.KeepAlive(text)
+	defer C.ap_result_free(r)
+	n := int(C.ap_result_len(r))
+	out := make([]Component, n)
+	for i := 0; i < n; i++ {
+		c := C.ap_result_get(r, C.size_t(i))
+		out[i] = Component{
+			Label: C.GoString(c.label), Value: C.GoString(c.value),
+			Start: int(c.start), End: int(c.end), StartByte: int(c.start_byte), EndByte: int(c.end_byte),
+		}
+	}
+	runtime.KeepAlive(p)
+	return out
+}
+
+// ParseMap returns label -> value. A repeated label's values are joined with a space.
+func (p *Parser) ParseMap(text string) map[string]string {
+	m := map[string]string{}
+	for _, c := range p.Parse(text) {
+		if v, ok := m[c.Label]; ok {
+			m[c.Label] = v + " " + c.Value
+		} else {
+			m[c.Label] = c.Value
+		}
+	}
+	return m
+}
+
+// Version reports the native library version.
+func Version() string { return C.GoString(C.ap_version()) }
