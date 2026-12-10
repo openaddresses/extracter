@@ -8,3 +8,6 @@ rust/target/
 web/dist/
 bindings/js/addressparser.wasm
 bindings/java/target/
+rust/python/**/*.so
+rust/python/**/*.pyd
+__pycache__/
