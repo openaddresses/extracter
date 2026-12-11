@@ -52,6 +52,8 @@ def load_pools():
                 r = json.loads(line)
                 split = "test" if _bucket(r["text"]) == 0 else "train"
                 pools[split].setdefault(r["kind"], []).append(r["text"])
+                if r["kind"] == "sentence":   # also by language, for coherent paragraphs
+                    pools[split].setdefault("sentence:" + r["lang_or_cc"], []).append(r["text"])
     return pools
 
 
@@ -136,7 +138,7 @@ def synthetic(rng):
 class Negatives:
     def __init__(self, pools, split="train", seed=0):
         self.pool = pools.get(split, {})
-        self.kinds = [k for k, v in self.pool.items() if v]
+        self.kinds = [k for k, v in self.pool.items() if v and ":" not in k]
         self.rng = random.Random(seed)
 
     def snippet(self):
