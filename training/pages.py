@@ -72,12 +72,29 @@ def load_names(split, limit):
 
 
 def job_block(text, tags):
-    """A jobs.py (text, tags) piece -> page pieces: the tagged extent is the address."""
+    """A jobs.py (text, tags) piece -> page pieces: phone components are phones, the extent of
+    the other components the address."""
+    marks = [None] * len(text)
     idx = [i for i, c in enumerate(tags) if c != "." and c.lower() != "j"]
-    if not idx:
-        return [(text, None)]
-    a, b = idx[0], idx[-1] + 1
-    return [(text[:a], None), (text[a:b], "a"), (text[b:], None)]
+    # one address per run of components; a long gap or a line break starts the next (store lists)
+    for k, i in enumerate(idx):
+        marks[i] = "a"
+        if k + 1 < len(idx):
+            gap = text[i + 1: idx[k + 1]]
+            if len(gap) <= 8 and "\n" not in gap:
+                for j in range(i + 1, idx[k + 1]):
+                    marks[j] = "a"
+    for i, c in enumerate(tags):
+        if c.lower() == "j":
+            marks[i] = "p"
+    out, i = [], 0
+    while i < len(text):
+        j = i
+        while j < len(text) and marks[j] == marks[i]:
+            j += 1
+        out.append((text[i:j], marks[i]))
+        i = j
+    return out
 
 
 class PageGenerator:

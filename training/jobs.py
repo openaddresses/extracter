@@ -30,6 +30,8 @@ import re
 
 import pyarrow.parquet as pq
 
+from negatives import synthetic_phone
+
 ROOT = os.path.join(os.path.dirname(__file__), "..")
 DATASET = os.environ.get("ADDRESSPARSER_DATA", os.path.join(ROOT, "data", "dataset-v6"))
 LABEL_CHARS = {"name": "a", "house_number": "b", "street": "c", "unit": "d", "district": "e", "city": "f",
@@ -310,6 +312,44 @@ class JobText:
             b.out(", ").comp(rng.choice(["US", "USA", "United States"]), "country")
         return b
 
+    def store_entry(self, b):
+        """'6082 - Bristol - 449 Pinnacle Parkway, Bristol, Tennessee, 37620 CarMax' and the like."""
+        rng = self.rng
+        city, _, _ = self._city_state()
+        r = rng.random()
+        if r < 0.3:
+            b.out(f"{self._num(1, 9999)} - {city} - ")
+        elif r < 0.5:
+            b.out(f"{self.brand()} #{self._num(1, 9999)} ")
+        elif r < 0.65:
+            b.out(f"{rng.choice(['Store', 'Store', 'Location', 'Branch', 'Site', 'Unit', 'Facility'])} "
+                  f"#{self._num(1, 9999)}{rng.choice([' - ', ' ', ': ', ', '])}")
+        elif r < 0.8:
+            b.out(f"Hotel : {city} {rng.choice(HOTEL_WORDS)} " if rng.random() < .5
+                  else f"{rng.choice(HOTEL_WORDS)} {city} - ")
+        else:
+            b.out(self.brand() + " ")
+        self.address(b)
+        if rng.random() < 0.3:
+            b.out(" " + self.brand())
+        return b
+
+    def phone(self, b):
+        """A recruiter or store phone number, labelled phone."""
+        rng = self.rng
+        b.out(rng.choice(["", "", "Phone: ", "Call ", "Questions? Call ", "Recruiter: ", "Tel: ", "Contact us at ",
+                          "Text ", "Fax: ", "or call ", "Ph: "]))
+        b.comp(self._us_phone(), "phone")
+        return b
+
+    def _us_phone(self):
+        rng = self.rng
+        d, e, f = self._num(201, 989), self._num(200, 999), f"{rng.randrange(10000):04d}"
+        if rng.random() < 0.25:
+            return synthetic_phone(rng)
+        return rng.choice([f"{d}-{e}-{f}", f"({d}) {e}-{f}", f"{d}.{e}.{f}", f"{d} {e} {f}", f"1-{d}-{e}-{f}",
+                           f"+1 {d}-{e}-{f}", f"({d}) {e}-{f} ext. {rng.randrange(10, 999)}"])
+
     def coded(self, b):
         """US-CA-GOLETA-H01 ~ 6380 Hollister Ave ~ BLDG H01 / USA-PA-Warrington-1661 S. Easton Rd"""
         rng = self.rng
@@ -347,23 +387,12 @@ class JobText:
                 b.out(" " + rng.choice(WORK_MODES))
         elif k < 0.55:   # store numbers, city codes, brands
             self.kind = "store"
-            city, _, _ = self._city_state()
-            r = rng.random()
-            if r < 0.3:
-                b.out(f"{self._num(1, 9999)} - {city} - ")
-            elif r < 0.5:
-                b.out(f"{self.brand()} #{self._num(1, 9999)} ")
-            elif r < 0.65:
-                b.out(f"{rng.choice(['Store', 'Store', 'Location', 'Branch', 'Site', 'Unit', 'Facility'])} "
-                      f"#{self._num(1, 9999)}{rng.choice([' - ', ' ', ': ', ', '])}")
-            elif r < 0.8:
-                b.out(f"Hotel : {city} {rng.choice(HOTEL_WORDS)} " if rng.random() < .5
-                      else f"{rng.choice(HOTEL_WORDS)} {city} - ")
-            else:
-                b.out(self.brand() + " ")
-            self.address(b)
-            if rng.random() < 0.3:
-                b.out(" " + self.brand())
+            # store locators list several stores, one after another
+            sep = rng.choice(["\n", "\n", ", ", " | ", " "])
+            for i in range(1 if rng.random() < 0.65 else rng.randrange(2, 4)):
+                if i:
+                    b.out(sep)
+                self.store_entry(b)
         elif k < 0.7:
             self.kind = "coded"
             self.coded(b)
@@ -385,6 +414,9 @@ class JobText:
             if rng.random() < 0.5:
                 lead = rng.choice(["Join", "We are hiring", "Seeking", "Apply for", "Looking for"]) + " " + lead
             b.out(lead + " ").comp(city, "city").out(", ").comp(st, "region").out(rng.choice(PROSE_TAILS))
+        if rng.random() < 0.2:
+            b.out(rng.choice(["\n", " ", " | ", ", ", ". "]))
+            self.phone(b)
         return b.get()
 
     def negative(self):
@@ -412,6 +444,9 @@ class JobText:
         else:
             t = f"{rng.choice(['Current', 'Valid', 'Active', 'Must hold a'])} {rng.choice(CERTS)} " \
                 f"{rng.choice(['in State of', 'in the State of', 'licensed in', 'license in'])} {self._city_state()[1]}"
+        if rng.random() < 0.15:
+            b = Builder().out(t + rng.choice(["\n", " ", " | ", ". "]))
+            return self.phone(b).get()
         return t, "." * len(t)
 
     def count_text(self):
