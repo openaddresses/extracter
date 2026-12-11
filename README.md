@@ -45,14 +45,15 @@ curl -L -o ~/.local/share/addressparser/model.bin https://openaddresses.github.i
 
 Exact-match rate (every component right), native runtime:
 
-| | tok-v4 | tok-v5 | tok-v7 | tok-v8 (published) |
-|---|---|---|---|---|
-| Gold set (60 hand-labeled messy addresses) | **0.867** | 0.850 | 0.817 | **0.867** |
-| Real ATP `addr:full` strings, held-out spiders | 0.909 | 0.894 | 0.911 | **0.918** |
-| Held-out synthetic test, 76 countries (v6 set) | **0.878** | n/a | n/a | 0.874 |
-| Hand-written tricky non-addresses flagged (set 2, of 30) | 25 | **2** | 3 | 5 |
-| Hand-written addresses and fragments missed (set 2, of 15) | 0 | 0 | 0 | 0 |
-| Hand-written phone cases right (of 11) | n/a | n/a | 8 | **10** |
+| | tok-v4 | tok-v5 | tok-v7 | tok-v8 (published) | tok-v9 (experiment) |
+|---|---|---|---|---|---|
+| Gold set (60 hand-labeled messy addresses) | 0.867 | 0.850 | 0.817 | 0.867 | **0.900** |
+| Real ATP `addr:full` strings, held-out spiders | 0.909 | 0.894 | 0.911 | 0.918 | **0.930** |
+| Held-out synthetic test, 76 countries (v6 set) | 0.878 | n/a | n/a | 0.874 | **0.908** |
+| Hand-written tricky non-addresses flagged (set 2, of 30) | 25 | **2** | 3 | 5 | 5 |
+| Hand-written addresses and fragments missed (set 2, of 15) | 0 | 0 | 0 | 0 | 0 |
+| Hand-written phone cases right (of 11) | n/a | n/a | 8 | 10 | **11** |
+| Addresses per second, one core | | | | **19,300** | 8,100 |
 
 - tok-v4: the first model with an address score.
 - tok-v5: tok-v4 fine-tuned on hard negatives (short text with numbers). Its negatives
@@ -69,6 +70,15 @@ Exact-match rate (every component right), native runtime:
   It parses best of all, at the cost of slightly weaker rejection of tricky non-addresses
   than tok-v5 and tok-v7. **tok-v8 is the model served at the download link**, together with the
   finder-v2 finder that `extract()` uses (see [Extracting from long text](#extracting-from-long-text)).
+- tok-v9 (experiment, not published): a bigger tagger (128 channels and 6 layers instead of 96
+  and 4: 309k context parameters instead of 120k, model.bin 19.1 MB) trained from scratch on
+  tok-v8's data for 80,000 steps. It parses better on every set and finds phone numbers more
+  reliably (0.992 exact on the held-out set, tok-v8 0.971), but is about 2.4 times slower. With
+  its own finder (finder-v3), `extract()` does better on 500 generated pages (addresses 0.880
+  recall / 0.960 precision, tok-v8 0.848 / 0.942) but worse on the 10 hand-written pages: it
+  runs some matches past their end, taking in a heading and company name above a German
+  address and "(appel" after a French phone number. tok-v8 stays the published model for its
+  speed; a fine-tune of tok-v9 on windows cut from long text might fix the long-text errors.
 
 ## How it works
 
@@ -204,6 +214,12 @@ uv run python training/check_parity.py checkpoints/tok-v8
 # the stage-1 finder for extract(), stored in the same model file
 uv run python training/train_finder.py --parser checkpoints/tok-v8 --run finder-v2 --conv 16 --dilations 1,2,4,8
 uv run python training/export_native.py checkpoints/tok-v8 --finder checkpoints/finder-v2 --out checkpoints/finder-v2/model.bin
+# the tok-v9 experiment (about 1.75 hours on an M-series laptop) and its finder
+ADDRESSPARSER_DATA=data/dataset-v6 uv run python training/train_tok.py --run tok-v9 --conv 128 --layers 6 \
+  --steps 80000 --warmup 1000 --hard-frac 0.03 --hard-embed-frac 0.025 --workers 6
+uv run python training/export_native.py checkpoints/tok-v9
+uv run python training/train_finder.py --parser checkpoints/tok-v9 --run finder-v3 --conv 16 --dilations 1,2,4,8
+uv run python training/export_native.py checkpoints/tok-v9 --finder checkpoints/finder-v3 --out checkpoints/finder-v3/model.bin
 ```
 
 ## Evaluating
