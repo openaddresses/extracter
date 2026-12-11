@@ -76,6 +76,11 @@ pre{overflow-x:auto;background:var(--bg);border:1px solid var(--line);border-rad
 .res .addr span{border-bottom:3px solid var(--c);background:color-mix(in srgb,var(--c) 13%,transparent);padding:1px 1px}
 .res .addr span::after{content:attr(data-l);font:600 11px Inter,sans-serif;color:var(--c);margin-left:4px;vertical-align:1px}
 .res td.n{color:var(--mute);font-size:13px;text-align:right;white-space:nowrap}
+#xtext{width:100%;min-height:220px;font:15px/1.5 "Courier Prime",ui-monospace,monospace;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:10px}
+.xout{white-space:pre-wrap;font:15px/2.1 "Courier Prime",ui-monospace,monospace;padding:12px;margin-top:16px;max-height:560px;overflow:auto;border:1px solid var(--line);border-radius:8px}
+.xout mark{background:none;color:inherit;outline:2px dashed var(--line);outline-offset:2px;border-radius:3px}
+.xout span{border-bottom:3px solid var(--c);background:color-mix(in srgb,var(--c) 13%,transparent)}
+.xout span::after{content:attr(data-l);font:600 11px Inter,sans-serif;color:var(--c);margin-left:4px;vertical-align:1px}
 .legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;margin-top:10px;color:var(--mute)}
 .legend b{color:var(--c);font-weight:600}
 .legend b::before{content:"";display:inline-block;width:10px;height:10px;border-radius:2px;background:var(--c);margin-right:6px;vertical-align:-1px}
@@ -152,10 +157,20 @@ footer a{color:var(--air)}
  </div>
 </section>
 
+<section class="band" style="padding-top:0">
+ <div class="wrap">
+  <h2>Extract from text</h2>
+  <p class="note">Paste a web page, an email or any block of text: <code>extract()</code> finds every address and phone number in it, however long it is, and parses each one. Dashed boxes mark the matches.</p>
+  <textarea id="xtext" spellcheck="false"></textarea>
+  <div class="row"><button class="b p" id="xrun" type="button">Extract</button><button class="b" id="xcopy" type="button">Copy as JSON</button><span class="stat" id="xstat"></span></div>
+  <div class="xout" id="xout" hidden></div>
+ </div>
+</section>
+
 <section class="band use">
  <div class="wrap">
   <h2>Use it in your code</h2>
-  <p class="note">One model file, the same Rust core everywhere: a C interface with thin wrappers for each language, and this WebAssembly build for JavaScript. Every library returns the components in input order with offsets into your string.</p>
+  <p class="note">One model file, the same Rust core everywhere: a C interface with thin wrappers for each language, and this WebAssembly build for JavaScript. Every library parses single addresses, scores whether text is an address at all, and extracts every address and phone number from long text such as a web page. Components come back in input order with offsets into your string.</p>
   <div class="links"><a class="b p" href="model.bin" download>Download model.bin (18.3 MB)</a><a class="b" href="https://github.com/openaddresses/extracter">Source on GitHub</a><a class="b" href="https://github.com/openaddresses/extracter/tree/main/bindings">Library docs</a><a class="b" href="https://github.com/openaddresses/extracter/releases">Prebuilt libraries</a></div>
   <div class="tabs" role="tablist" aria-label="Language"><button class="tab" type="button" role="tab" id="tab-0" aria-selected="true" aria-controls="code-0">Python</button><button class="tab" type="button" role="tab" id="tab-1" aria-selected="false" aria-controls="code-1">JavaScript</button><button class="tab" type="button" role="tab" id="tab-2" aria-selected="false" aria-controls="code-2">Rust</button><button class="tab" type="button" role="tab" id="tab-3" aria-selected="false" aria-controls="code-3">Go</button><button class="tab" type="button" role="tab" id="tab-4" aria-selected="false" aria-controls="code-4">Java</button><button class="tab" type="button" role="tab" id="tab-5" aria-selected="false" aria-controls="code-5">C++</button><button class="tab" type="button" role="tab" id="tab-6" aria-selected="false" aria-controls="code-6">C</button><button class="tab" type="button" role="tab" id="tab-7" aria-selected="false" aria-controls="code-7">From libpostal</button></div>
   <div class="codebox"><pre class="code" id="code-0" role="tabpanel" aria-labelledby="tab-0"><code># from a clone of https://github.com/openaddresses/extracter
@@ -167,7 +182,12 @@ parser.parse_dict(&quot;10 Downing Street, London SW1A 2AA&quot;)
 # {&#x27;house_number&#x27;: &#x27;10&#x27;, &#x27;street&#x27;: &#x27;Downing Street&#x27;, &#x27;city&#x27;: &#x27;London&#x27;, &#x27;postcode&#x27;: &#x27;SW1A 2AA&#x27;}
 parser.components(&quot;10 Downing Street, London SW1A 2AA&quot;)
 # [{&#x27;label&#x27;: &#x27;house_number&#x27;, &#x27;value&#x27;: &#x27;10&#x27;, &#x27;start&#x27;: 0, &#x27;end&#x27;: 2}, ...]
-parser.parse_many(lines)  # releases the GIL</code></pre><pre class="code" id="code-1" role="tabpanel" aria-labelledby="tab-1" hidden><code>// browsers and Node; the module loads addressparser.wasm from beside itself
+parser.parse_many(lines)  # releases the GIL
+
+parser.address_score(&quot;hello, how are you?&quot;)   # ~0.0; an address scores ~1.0
+# addresses and phone numbers anywhere in a web page or email, however long
+for m in parser.extract(page_text):
+    print(m[&quot;kind&quot;], m[&quot;text&quot;], m[&quot;score&quot;], m[&quot;components&quot;])   # kind: &quot;address&quot; or &quot;phone&quot;</code></pre><pre class="code" id="code-1" role="tabpanel" aria-labelledby="tab-1" hidden><code>// browsers and Node; the module loads addressparser.wasm from beside itself
 import { AddressParser } from &quot;https://openaddresses.github.io/extracter/addressparser.mjs&quot;;
 
 const parser = await AddressParser.load({ model: &quot;https://openaddresses.github.io/extracter/model.bin&quot; });
@@ -177,7 +197,12 @@ parser.parse(&quot;10 Downing Street, London SW1A 2AA&quot;);
 // [{ label: &quot;house_number&quot;, value: &quot;10&quot;, start: 0, end: 2 }, ...]
 
 // Node: pass bytes instead of URLs
-// AddressParser.load({ model: fs.readFileSync(&quot;model.bin&quot;) })</code></pre><pre class="code" id="code-2" role="tabpanel" aria-labelledby="tab-2" hidden><code># Cargo.toml
+// AddressParser.load({ model: fs.readFileSync(&quot;model.bin&quot;) })
+
+parser.addressScore(&quot;hello, how are you?&quot;);   // ~0; an address scores ~1
+// addresses and phone numbers anywhere in a web page or email, however long
+for (const m of parser.extract(pageText))
+  console.log(m.kind, m.text, m.score, m.components);   // kind: &quot;address&quot; or &quot;phone&quot;</code></pre><pre class="code" id="code-2" role="tabpanel" aria-labelledby="tab-2" hidden><code># Cargo.toml
 [dependencies]
 addressparser = { git = &quot;https://github.com/openaddresses/extracter&quot; }
 
@@ -185,6 +210,12 @@ addressparser = { git = &quot;https://github.com/openaddresses/extracter&quot; }
 let parser = addressparser::Parser::from_file(&quot;model.bin&quot;)?;
 for c in parser.parse(&quot;10 Downing Street, London SW1A 2AA&quot;) {
     println!(&quot;{} = {}&quot;, c.label, c.value);  // also c.start, c.end, c.start_byte, c.end_byte
+}
+
+parser.address_score(&quot;hello, how are you?&quot;);   // Some(~0.0)
+// addresses and phone numbers anywhere in a long text
+for m in parser.extract(&amp;page_text, 0.5) {
+    println!(&quot;{} {} {:?}&quot;, m.kind, m.text, m.score);   // m.components too
 }</code></pre><pre class="code" id="code-3" role="tabpanel" aria-labelledby="tab-3" hidden><code>// build the native library first:
 //   cargo build --release --manifest-path rust/Cargo.toml
 //   export CGO_LDFLAGS=&quot;-L$PWD/rust/target/release&quot;
@@ -197,7 +228,13 @@ if err != nil {
 defer p.Close()
 fmt.Println(p.ParseMap(&quot;10 Downing Street, London SW1A 2AA&quot;))
 // map[city:London house_number:10 postcode:SW1A 2AA street:Downing Street]
-// p.Parse(...) gives []Component{Label, Value, Start, End, StartByte, EndByte}; safe for concurrent use</code></pre><pre class="code" id="code-4" role="tabpanel" aria-labelledby="tab-4" hidden><code>// bindings/java (Java 8+, JNA); run with -Djna.library.path=rust/target/release
+// p.Parse(...) gives []Component{Label, Value, Start, End, StartByte, EndByte}; safe for concurrent use
+
+score, _ := p.AddressScore(&quot;hello, how are you?&quot;)   // ~0; an address scores ~1
+// addresses and phone numbers anywhere in a long text
+for _, m := range p.Extract(pageText, 0.5) {
+    fmt.Println(m.Kind, m.Text, m.Score, m.Components)   // Kind: &quot;address&quot; or &quot;phone&quot;
+}</code></pre><pre class="code" id="code-4" role="tabpanel" aria-labelledby="tab-4" hidden><code>// bindings/java (Java 8+, JNA); run with -Djna.library.path=rust/target/release
 import org.openaddresses.addressparser.AddressParser;
 
 try (AddressParser parser = AddressParser.open(&quot;model.bin&quot;)) {
@@ -205,13 +242,23 @@ try (AddressParser parser = AddressParser.open(&quot;model.bin&quot;)) {
     // {house_number=10, street=Downing Street, city=London, postcode=SW1A 2AA}
     for (Component c : parser.parse(&quot;10 Downing Street, London SW1A 2AA&quot;))
         System.out.println(c.label + &quot; = &quot; + c.value);
-}</code></pre><pre class="code" id="code-5" role="tabpanel" aria-labelledby="tab-5" hidden><code>// bindings/cpp/addressparser.hpp (header-only, C++17); link with -laddressparser
+}
+
+// addresses and phone numbers anywhere in a long text (inside the try block)
+for (Match m : parser.extract(pageText, 0.5f))
+    System.out.println(m.kind + &quot;: &quot; + m.text + &quot; &quot; + m.components);
+Float score = parser.addressScore(&quot;hello, how are you?&quot;);   // ~0</code></pre><pre class="code" id="code-5" role="tabpanel" aria-labelledby="tab-5" hidden><code>// bindings/cpp/addressparser.hpp (header-only, C++17); link with -laddressparser
 #include &quot;addressparser.hpp&quot;
 
 addressparser::Parser parser(&quot;model.bin&quot;);
 for (const auto &amp;c : parser.parse(&quot;10 Downing Street, London SW1A 2AA&quot;))
     std::cout &lt;&lt; c.label &lt;&lt; &quot; = &quot; &lt;&lt; c.value &lt;&lt; &quot;\n&quot;;
-auto fields = parser.parse_map(&quot;10 Downing Street, London SW1A 2AA&quot;);  // std::map</code></pre><pre class="code" id="code-6" role="tabpanel" aria-labelledby="tab-6" hidden><code>/* bindings/c/addressparser.h; link with -laddressparser */
+auto fields = parser.parse_map(&quot;10 Downing Street, London SW1A 2AA&quot;);  // std::map
+
+// addresses and phone numbers anywhere in a long text
+for (const auto &amp;m : parser.extract(page_text))
+    std::cout &lt;&lt; m.kind &lt;&lt; &quot;: &quot; &lt;&lt; m.text &lt;&lt; &quot;\n&quot;;   // m.score, m.components
+auto score = parser.address_score(&quot;hello, how are you?&quot;);   // std::optional&lt;float&gt;</code></pre><pre class="code" id="code-6" role="tabpanel" aria-labelledby="tab-6" hidden><code>/* bindings/c/addressparser.h; link with -laddressparser */
 #include &quot;addressparser.h&quot;
 
 char *err = NULL;
@@ -224,6 +271,12 @@ for (size_t i = 0; i &lt; ap_result_len(r); i++) {
     printf(&quot;%s = %s\n&quot;, c.label, c.value);
 }
 ap_result_free(r);
+/* addresses and phone numbers anywhere in a long text; see extract_example.c */
+ap_matches *ms = ap_extract(p, page, page_len, 0.5f);
+for (size_t i = 0; i &lt; ap_matches_len(ms); i++) {
+    ap_match m = ap_matches_get(ms, i);   /* m.kind, m.text, m.score, m.components */
+}
+ap_matches_free(ms);
 ap_parser_free(p);</code></pre><pre class="code" id="code-7" role="tabpanel" aria-labelledby="tab-7" hidden><code>// Switching from libpostal: each library also has libpostal&#x27;s parser interface.
 // Same (value, label) results: lowercased values, libpostal label names.
 
@@ -337,7 +390,9 @@ let X = null, last = null;
 
 $("chips").innerHTML = EXAMPLES.map(([cc, t], i) => `<button class="chip" type="button" data-i="${i}"><i>${cc}</i>${esc(t.length > 26 ? t.slice(0, 25) + "…" : t)}</button>`).join("");
 $("legend").innerHTML = LABELS.map(l => `<b style="${cvar(l)}">${NICE[l]}</b>`).join("");
+const SAMPLE_PAGE = "Home | Menu | Order Online | Catering | Contact\n\nWelcome to Joe's Pizza! Family owned since 1987, we make every pie by hand with fresh dough and our grandmother's sauce.\nLarge cheese pizza $14.99 \u00b7 Slice $3.50 \u00b7 Garlic knots (6) $4.99\n\nVisit our two locations:\n\nJoe's Pizza Downtown\n221 Main St\nBoston, MA 02110\nPhone: (617) 555-0134\n\nJoe's Pizza Cambridge\n1450 Massachusetts Ave, Cambridge MA 02138\nTel 617-555-0199\n\nHours: Mon-Thu 11am-10pm, Fri-Sat 11am-midnight, Sun noon-9pm.\nQuestions about catering for 20+ people? Email catering@joespizza.example or call our catering line at 617.555.0150.\nGift cards available in store. \u00a9 2024 Joe's Pizza LLC. All rights reserved.\n";
 $("batch").value = store.get("ap.batch") || GOLD;
+$("xtext").value = store.get("ap.x") || SAMPLE_PAGE;
 const saved = store.get("ap.q"); if (saved) $("q").value = saved;
 
 // raw shape used below: components [label, value, start, end], tokens [start, end, [[tag, p], ...]];
@@ -389,6 +444,32 @@ function render() {
   }
 }
 
+let xResults = null;
+function runExtract() {
+  if (!X) return;
+  const text = $("xtext").value;
+  store.set("ap.x", text);
+  const t0 = performance.now();
+  const ms = X.extract(text);
+  const dt = performance.now() - t0;
+  const na = ms.filter(m => m.kind === "address").length, np = ms.length - na;
+  $("xstat").textContent = `${na} address${na === 1 ? "" : "es"}, ${np} phone number${np === 1 ? "" : "s"} in ${text.length.toLocaleString()} characters · ${dt.toFixed(1)} ms`;
+  let html = "", pos = 0;
+  for (const m of ms) {
+    html += esc(text.slice(pos, m.start)) + "<mark>";
+    let p = m.start;
+    for (const c of m.components) {
+      html += esc(text.slice(p, c.start)) + `<span style="${cvar(c.label)}" data-l="${NICE[c.label] || esc(c.label)}">${esc(text.slice(c.start, c.end))}</span>`;
+      p = c.end;
+    }
+    html += esc(text.slice(p, m.end)) + "</mark>";
+    pos = m.end;
+  }
+  $("xout").innerHTML = html + esc(text.slice(pos));
+  $("xout").hidden = false;
+  return ms;
+}
+
 function runBatch() {
   if (!X) return;
   const lines = $("batch").value.split("\n").map(s => s.trim()).filter(Boolean);
@@ -406,6 +487,12 @@ let batchResults = null;
 $("q").addEventListener("input", () => { $("q").style.height = "auto"; $("q").style.height = $("q").scrollHeight + "px"; render(); });
 $("chips").addEventListener("click", e => { const b = e.target.closest(".chip"); if (!b) return; $("q").value = EXAMPLES[+b.dataset.i][1]; $("q").dispatchEvent(new Event("input")); });
 $("run").addEventListener("click", () => { batchResults = runBatch(); });
+$("xrun").addEventListener("click", () => { xResults = runExtract(); });
+$("xcopy").addEventListener("click", async () => {
+  xResults = xResults || runExtract();
+  await navigator.clipboard.writeText(JSON.stringify(xResults, null, 1));
+  $("xstat").textContent = "Copied.";
+});
 $("copy").addEventListener("click", async () => {
   try { await navigator.clipboard.writeText($("json").textContent); $("copied").textContent = "Copied"; }
   catch (e) { $("copied").textContent = "Copy was blocked; select the JSON below instead"; }
@@ -442,6 +529,7 @@ $("copyb").addEventListener("click", async () => {
     X = x;
     $("q").dispatchEvent(new Event("input"));
     batchResults = runBatch();
+    xResults = runExtract();
   } catch (e) {
     $("marked").innerHTML = `<span class="note">Could not load the parser: ${esc(e.name)}: ${esc(e.message)}</span>`;
   }

@@ -31,6 +31,9 @@ an address.
   -> (nothing)                                                             address score 0.00
 ```
 
+It can also find every address and phone number in a long text such as a web page, an email
+or a pasted document, and parse each one: see [Extracting from long text](#extracting-from-long-text).
+
 Try it in the browser at <https://openaddresses.github.io/extracter/>, or download the model:
 
 ```sh
@@ -124,6 +127,31 @@ p.parse("Ship to: 4 Rue de Rivoli, 75004 Paris. Tel 01 23 45 67 89")
 # [('house_number', '4'), ('street', 'Rue de Rivoli'), ('postcode', '75004'), ('city', 'Paris'), ('phone', '01 23 45 67 89')]
 ```
 
+### Extracting from long text
+
+`parse` handles one address and reads at most 256 characters. For a web page, an email or any
+longer text, `extract` finds the addresses and phone numbers wherever they are:
+
+```python
+page = open("store-page.txt").read()
+for m in p.extract(page):                  # min_score=0.5 by default
+    print(m["kind"], repr(m["text"]), m["score"])
+# address "Joe's Pizza Downtown\n221 Main St\nBoston, MA 02110" 1.0
+# phone '(617) 555-0134' None
+# address "Joe's Pizza Cambridge\n1450 Massachusetts Ave, Cambridge MA 02138" 1.0
+# phone '617-555-0199' None
+```
+
+Each match has `kind` (`address` or `phone`), its `text`, `start`/`end` offsets into the
+input, an address `score` (None for phone numbers), and its parsed `components` with offsets
+into the whole input.
+
+The tagger runs over the whole text in overlapping windows of 48 tokens, the length it was
+trained on, and keeps each window's centre predictions. Address components close together
+become one match, which is re-parsed on its own for its components and score. A match needs a
+house number, a postcode, or three kinds of component, so stray capitalised words aren't
+reported as one-word "cities". This takes about 30 ms per 1,000 words natively; a faster first-stage finder is in progress.
+
 Coming from libpostal? Each library also offers libpostal's parser interface (`parse_address`
 with lowercased values and libpostal's label names), so switching is an import or link change:
 see [Switching from libpostal](bindings/README.md#switching-from-libpostal).
@@ -190,5 +218,6 @@ file; see [bindings/README.md](bindings/README.md).
 ## Browser playground
 
 <https://openaddresses.github.io/extracter/> runs the parser in the browser through the
-JavaScript library. `web/build.sh` builds it into `web/dist` (page, library, wasm and
+JavaScript library: parse an address (with its token confidences and address score), parse a
+batch, or paste a web page into "Extract from text" to find every address and phone number in it. `web/build.sh` builds it into `web/dist` (page, library, wasm and
 `model.bin`); `web/publish_pages.sh` builds it and pushes `web/dist` to the `gh-pages` branch.
