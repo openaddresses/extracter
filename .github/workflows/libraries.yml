@@ -161,6 +161,10 @@ jobs:
           if p.has_score:
               assert p.address_score("1600 Pennsylvania Ave NW, Washington, DC 20500") > 0.5
               assert p.address_score("hello, how are you doing today?") < 0.5
+          if "phone" in p.labels():
+              c = p.parse("Joe's Pizza, 221 Main St, Boston MA 02110, (617) 555-0134")
+              assert ("phone", "(617) 555-0134") in c, c
+              assert all(lab != "phone" for _, lab in parse_address("221 Main St, Boston MA, (617) 555-0134"))
           print(d, r)
           PY
       - uses: actions/upload-artifact@v4

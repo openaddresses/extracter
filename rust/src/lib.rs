@@ -543,7 +543,7 @@ mod tests {
     #[test]
     fn offsets_point_into_the_original_text() {
         let path = std::env::var("ADDRESSPARSER_MODEL")
-            .unwrap_or_else(|_| concat!(env!("CARGO_MANIFEST_DIR"), "/../checkpoints/tok-v3/model.bin").into());
+            .unwrap_or_else(|_| concat!(env!("CARGO_MANIFEST_DIR"), "/../checkpoints/tok-v8/model.bin").into());
         let Ok(p) = Parser::from_file(&path) else { return };  // no model available
         for text in ["10 Downing Street\nLondon SW1A 2AA", "Straße 5\r\n\r\n10115 Berlin", "東京都千代田区千代田1-1"] {
             for c in p.parse(text) {
@@ -557,7 +557,7 @@ mod tests {
     #[test]
     fn address_score_separates_addresses_from_other_text() {
         let path = std::env::var("ADDRESSPARSER_MODEL")
-            .unwrap_or_else(|_| concat!(env!("CARGO_MANIFEST_DIR"), "/../checkpoints/tok-v3/model.bin").into());
+            .unwrap_or_else(|_| concat!(env!("CARGO_MANIFEST_DIR"), "/../checkpoints/tok-v8/model.bin").into());
         let Ok(p) = Parser::from_file(&path) else { return };
         if !p.has_score() {
             assert_eq!(p.address_score("x"), None);

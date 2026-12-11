@@ -9,22 +9,26 @@ and [All the Places](https://alltheplaces.xyz) data.
 ```
 
 Labels: `name`, `house_number`, `street`, `unit`, `district`, `city`, `region`, `postcode`,
-`country`, and (from tok-v7) `phone`. A phone number is extracted as a component but doesn't
-count as an address for the address score.
+`country`, and `phone`. A phone number is extracted as a component but doesn't count as an
+address for the address score.
 
 The goal is to match or beat [libpostal](https://github.com/openvenues/libpostal) on accuracy
 while being far smaller (libpostal's parser model alone is 1.7 GB) and faster. The model is
 an 18 MB file and parses an address in about 50–60 µs on one CPU core.
 
-It also tells you whether text is an address at all: words that aren't part of an address
-(greetings, phone numbers, opening hours, URLs) are left out of the result, and an **address
-score** gives the probability that a string contains an address.
+It also tells you whether text is an address at all. Words that aren't part of an address
+(greetings, opening hours, URLs) are left out of the result, phone numbers come out as their
+own `phone` component, and an **address score** gives the probability that a string contains
+an address.
 
 ```
 "Visit us at 12 Main St, Springfield! Open 9-5"
-  -> house_number=12, street=Main St, city=Springfield        address score 1.00
+  -> house_number=12, street=Main St, city=Springfield                     address score 1.00
+"Joe's Pizza, 221 Main St, Boston MA 02110, (617) 555-0134"
+  -> name=Joe's Pizza, house_number=221, street=Main St, city=Boston,
+     region=MA, postcode=02110, phone=(617) 555-0134                       address score 1.00
 "hello, how are you doing today?"
-  -> (nothing)                                                 address score 0.00
+  -> (nothing)                                                             address score 0.00
 ```
 
 Try it in the browser at <https://openaddresses.github.io/extracter/>, or download the model:
@@ -38,7 +42,7 @@ curl -L -o ~/.local/share/addressparser/model.bin https://openaddresses.github.i
 
 Exact-match rate (every component right), native runtime:
 
-| | tok-v4 (published) | tok-v5 | tok-v7 | tok-v8 |
+| | tok-v4 | tok-v5 | tok-v7 | tok-v8 (published) |
 |---|---|---|---|---|
 | Gold set (60 hand-labeled messy addresses) | **0.867** | 0.850 | 0.817 | **0.867** |
 | Real ATP `addr:full` strings, held-out spiders | 0.909 | 0.894 | 0.911 | **0.918** |
@@ -47,7 +51,7 @@ Exact-match rate (every component right), native runtime:
 | Hand-written addresses and fragments missed (set 2, of 15) | 0 | 0 | 0 | 0 |
 | Hand-written phone cases right (of 11) | n/a | n/a | 8 | **10** |
 
-- tok-v4: the model served at the link below.
+- tok-v4: the first model with an address score.
 - tok-v5: tok-v4 fine-tuned on hard negatives (short text with numbers). Its negatives
   included address-like shapes (postcode-like codes, ordinals, `3/7`), which cost parsing
   accuracy.
@@ -60,7 +64,7 @@ Exact-match rate (every component right), native runtime:
     addresses than in ordinary text.
 
   It parses best of all, at the cost of slightly weaker rejection of tricky non-addresses
-  than tok-v5 and tok-v7.
+  than tok-v5 and tok-v7. **tok-v8 is the model served at the download link.**
 
 ## How it works
 
@@ -115,7 +119,9 @@ p = addressparser_native.Parser("model.bin")
 p.parse("Saarbrückener Str. 230, 38116 Braunschweig")
 # [('street', 'Saarbrückener Str.'), ('house_number', '230'), ('postcode', '38116'), ('city', 'Braunschweig')]
 p.address_score("Saarbrückener Str. 230, 38116 Braunschweig")   # 1.0
-p.address_score("Bitte rufen Sie mich zurück")                    # ~0.03
+p.address_score("Bitte rufen Sie mich zurück")                    # ~0.01
+p.parse("Ship to: 4 Rue de Rivoli, 75004 Paris. Tel 01 23 45 67 89")
+# [('house_number', '4'), ('street', 'Rue de Rivoli'), ('postcode', '75004'), ('city', 'Paris'), ('phone', '01 23 45 67 89')]
 ```
 
 Coming from libpostal? Each library also offers libpostal's parser interface (`parse_address`

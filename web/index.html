@@ -102,7 +102,7 @@ footer a{color:var(--air)}
   <div class="head">
    <div>
     <h1>Address parser playground</h1>
-    <p>The OpenAddresses token model, compiled to WebAssembly and running in this tab. Type any address; nothing leaves your browser.</p>
+    <p>The OpenAddresses token model, compiled to WebAssembly and running in this tab. Type any address (or any text: words that aren't part of an address are left out, phone numbers are labeled, and the address score says whether it's an address at all). Nothing leaves your browser.</p>
    </div>
    <div class="facts">
     <div class="fact"><b id="f-size">18.3 MB</b><span>int8 model</span></div>
@@ -263,6 +263,8 @@ const EXAMPLES = [
  ["US","350 5th Ave Suite 3400 New York NY 10118"],["GB","Flat 3, 221B Baker St, London NW1 6XE, United Kingdom"],
  ["CA","1000 rue De La Gauchetière O, Montréal, QC H3B 4W5"],["DE","Saarbrückener Str. 230, 38116 Braunschweig, Deutschland"],
  ["FR","12 bis avenue des Champs-Élysées 75008 Paris"],["ES","C/ Mayor, 5, 3º B, 28013 Madrid, España"],
+ ["US","Joe's Pizza, 221 Main St, Boston MA 02110, (617) 555-0134"],["IT","Via del Corso 300, 00186 Roma RM"],
+ ["—","Ship to: 4 Rue de Rivoli, 75004 Paris. Tel 01 23 45 67 89"],["—","hello, how are you doing today?"],
  ["BR","Avenida Paulista, 1578 - Bela Vista, São Paulo - SP, 01310-200"],["AU","Unit 4/12 Haugh St, Lovely Banks VIC 3213"],
  ["RU","ул. Тверская, д. 7, Москва, 125009"],["JP","〒100-8111 東京都千代田区千代田1-1"],["KR","서울특별시 송파구 올림픽로 300"],
  ["TW","台北市信義區信義路五段7號"],["SA","شارع الملك فهد 6443، الرياض 12345"],["TR","İstiklal Caddesi No:25, Beyoğlu, İstanbul"]];

@@ -25,10 +25,13 @@ to each [GitHub release](https://github.com/openaddresses/extracter/releases); t
 
 ## Is it an address?
 
-Models trained with non-address text (from tok-v4 on) also give an **address score**: the
+The published model (tok-v8, at https://openaddresses.github.io/extracter/model.bin) gives an
+**address score**: the
 probability that a string contains an address at all. Text around an address (greetings,
 phone numbers, opening hours, URLs, order numbers) is left out of the parsed components, so
 `Visit us at 12 Main St, Springfield! Call 555-0100` gives just the street and city.
+
+Older models (before tok-v4) have no score head; the calls then return:
 
 | Language | Call | Model without a score head |
 |---|---|---|
@@ -40,7 +43,7 @@ phone numbers, opening hours, URLs, order numbers) is left out of the parsed com
 | Go | `score, ok := parser.AddressScore(text)` | `ok == false` |
 | Java | `Float parser.addressScore(text)` | `null` |
 
-Models from tok-v7 on also have a `phone` label: telephone and fax numbers come out as their
+It also has a `phone` label: telephone and fax numbers come out as their
 own component (`(617) 555-0134`). Phone numbers don't count toward the address score, and the
 libpostal-compatible interfaces leave them out because libpostal has no such label.
 
