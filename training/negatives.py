@@ -1,6 +1,7 @@
 """Non-address text for training: whole negative strings, and addresses embedded in other text.
 
-Every character of negative text is tagged outside ('.'), so the model learns to leave it
+Every character of negative text is tagged outside ('.') except phone numbers, which get the
+phone label (they are a component, though not an address one), so the model learns to leave it
 out of components, and the string-level address score learns that a string with no tagged
 component is not an address.
 
@@ -57,6 +58,19 @@ def _digits(rng, n):
     return "".join(rng.choice(string.digits) for _ in range(n))
 
 
+def synthetic_phone(rng):
+    d = lambda n: _digits(rng, n)  # noqa: E731
+    return rng.choice([
+        f"+{rng.randrange(1, 99)} {d(3)} {d(3)} {d(4)}", f"({d(3)}) {d(3)}-{d(4)}", f"{d(3)}-{d(3)}-{d(4)}",
+        f"{d(3)}.{d(3)}.{d(4)}", f"+1 {d(3)}-{d(3)}-{d(4)}", f"0{d(2)} {d(8)}", f"+49 {d(2)} {d(7)}",
+        f"0{d(1)} {d(2)} {d(2)} {d(2)} {d(2)}", f"+33 {d(1)} {d(2)} {d(2)} {d(2)} {d(2)}",
+        f"+44 (0){d(2)} {d(4)} {d(4)}", f"0{d(4)} {d(6)}", f"+7 {d(3)} {d(3)}-{d(2)}-{d(2)}",
+        f"8 ({d(3)}) {d(3)}-{d(2)}-{d(2)}", f"0{d(2)}-{d(4)}-{d(4)}", f"+81 {d(2)}-{d(4)}-{d(4)}",
+        f"+39 0{d(2)} {d(7)}", f"+34 {d(3)} {d(3)} {d(3)}", f"+61 {d(1)} {d(4)} {d(4)}", f"1-800-{d(3)}-{d(4)}",
+        f"0800 {d(3)} {d(3)}", f"+55 {d(2)} {d(5)}-{d(4)}", f"+91 {d(5)} {d(5)}",
+    ])
+
+
 def synthetic(rng):
     """One piece of synthetic non-address text."""
     k = rng.randrange(16)
@@ -91,10 +105,8 @@ def synthetic(rng):
         return f"{rng.uniform(-90, 90):.{rng.randrange(3, 7)}f}, {rng.uniform(-180, 180):.{rng.randrange(3, 7)}f}"
     if k == 9:
         return f"{rng.randrange(1, 12)}{rng.choice(['am', ' AM', ':00', 'h'])} - {rng.randrange(1, 12)}{rng.choice(['pm', ' PM', ':30', 'h'])}"
-    if k == 10:
-        return f"+{rng.randrange(1, 99)} {_digits(rng, 3)} {_digits(rng, 3)} {_digits(rng, 4)}"
-    if k == 11:
-        return f"({_digits(rng, 3)}) {_digits(rng, 3)}-{_digits(rng, 4)}"
+    if k in (10, 11):   # phone formats live in synthetic_phone (tagged as phone, not outside)
+        return f"{rng.randrange(1, 60)} min"
     if k == 12:
         return rng.choice(["#", "@"]) + "".join(rng.choice(string.ascii_lowercase) for _ in range(rng.randrange(4, 12)))
     if k == 13:
@@ -111,37 +123,61 @@ class Negatives:
         self.rng = random.Random(seed)
 
     def snippet(self):
+        """(text, is_phone)"""
         rng = self.rng
         if self.kinds and rng.random() < 0.65:
             kind = rng.choice(self.kinds)
-            return rng.choice(self.pool[kind])
-        return synthetic(rng)
+            return rng.choice(self.pool[kind]), kind == "phone"
+        if rng.random() < 0.12:
+            return synthetic_phone(rng), True
+        t = synthetic(rng)
+        return t, False
+
+    def _join(self, pieces):
+        """pieces: [(text, is_phone)] -> (text, phone spans)"""
+        out, spans = "", []
+        for t, phone in pieces:
+            if phone:
+                spans.append((len(out), len(out) + len(t), "phone"))
+            out += t
+        return out, spans
 
     def pure(self):
-        """A whole string with no address in it (one to three snippets)."""
+        """A whole string with no address in it (one to three snippets); returns (text, spans)."""
         rng = self.rng
-        parts = [self.snippet() for _ in range(1 if rng.random() < 0.7 else rng.randrange(2, 4))]
-        text = rng.choice(SEPARATORS[:4]).join(parts)
-        return text[:200]
+        sep = rng.choice(SEPARATORS[:4])
+        pieces = []
+        for i in range(1 if rng.random() < 0.7 else rng.randrange(2, 4)):
+            if i:
+                pieces.append((sep, False))
+            pieces.append(self.snippet())
+        text, spans = self._join(pieces)
+        return text[:200], [sp for sp in spans if sp[1] <= 200]
 
     def embed(self, text, spans):
         """Surround an address with non-address text; returns (text, spans) with spans shifted."""
         rng = self.rng
-        before = ""
+        before = []
         r = rng.random()
         if r < 0.45:
-            before = rng.choice(PREFIXES) + " "
+            before = [(rng.choice(PREFIXES) + " ", False)]
         elif r < 0.7:
-            before = self.snippet() + rng.choice(SEPARATORS)
-        after = ""
+            before = [self.snippet(), (rng.choice(SEPARATORS), False)]
+        after = []
         if rng.random() < 0.65 or not before:
-            lead = rng.choice(SUFFIX_LEADS) + " " if rng.random() < 0.5 else ""
-            after = rng.choice(SEPARATORS) + lead + self.snippet()
+            after.append((rng.choice(SEPARATORS), False))
+            if rng.random() < 0.5:
+                after.append((rng.choice(SUFFIX_LEADS) + " ", False))
+            after.append(self.snippet())
         if rng.random() < 0.3:
-            after += rng.choice(SEPARATORS) + self.snippet()
-        shift = len(before)
-        out = before + text + after
-        return out[:240], [(a + shift, b + shift, l) for a, b, l in spans if b + shift <= 240]
+            after += [(rng.choice(SEPARATORS), False), self.snippet()]
+        pre, pre_spans = self._join(before)
+        post, post_spans = self._join(after)
+        shift, tail = len(pre), len(pre) + len(text)
+        out = pre + text + post
+        spans = pre_spans + [(a + shift, b + shift, l) for a, b, l in spans] + \
+            [(a + tail, b + tail, l) for a, b, l in post_spans]
+        return out[:240], [sp for sp in spans if sp[1] <= 240]
 
 
 # ---------------------------------------------------------------------------------------
@@ -150,13 +186,12 @@ class Negatives:
 
 # nouns that are commonly followed by a number outside addresses (several languages)
 COUNTED = [
-    "Version", "Release", "Build", "Patch", "Update", "Chapter", "Section", "Part", "Page", "Step", "Lesson", "Episode",
-    "Season", "Volume", "Issue", "Round", "Game", "Match", "Week", "Day", "Year", "Quarter", "Q", "Phase",
-    "Item", "Order", "Invoice", "Ticket", "Case", "Bug", "Task", "Error", "Code", "Exam", "Test", "Question", "Table",
-    "Seat", "Row", "Gate", "Platform", "Track", "Bus", "Train", "Flight", "Line", "Route", "Car", "Team", "Player",
+    "Version", "Release", "Build", "Patch", "Update", "Chapter", "Page", "Step", "Lesson", "Episode",
+    "Season", "Volume", "Issue", "Round", "Game", "Match", "Week", "Day", "Year", "Quarter", "Q",     "Item", "Order", "Invoice", "Ticket", "Case", "Bug", "Task", "Error", "Code", "Exam", "Test", "Question", "Table",
+    "Seat", "Row", "Gate", "Bus", "Train", "Flight", "Car", "Team", "Player",
     "Group", "Class", "Grade", "Size", "Model", "Batch", "Shift", "Slide", "Figure", "Fig.", "Note", "Tip",
-    "Server", "Node", "Port", "Channel", "Account", "Slot", "Hole", "Lap", "Stage", "Day", "Kapitel", "Seite",
-    "Teil", "Woche", "Spiel", "Runde", "Klasse", "Gruppe", "Tisch", "Bestellung", "Rechnung", "Fehler",
+    "Server", "Node", "Port", "Channel", "Account", "Slot", "Hole", "Lap", "Day", "Kapitel", "Seite",
+    "Woche", "Spiel", "Runde", "Klasse", "Gruppe", "Tisch", "Bestellung", "Rechnung", "Fehler",
     "Chapitre", "Partie", "Semaine", "Commande", "Facture", "Erreur", "Capítulo", "Página",
     "Semana", "Mesa", "Pedido", "Factura", "Capitolo", "Pagina", "Settimana", "Tavolo",
     "Hoofdstuk", "Pagina", "Week", "Rozdział", "Strona", "Tydzień", "Глава", "Страница", "Неделя", "Заказ", "Ошибка", "Bölüm", "Sayfa", "Hafta", "Kapitola", "Strana", "Luku", "Sivu", "Viikko", "Kapittel",
@@ -187,31 +222,28 @@ TITLE_WORDS = ["The", "A", "Long", "Last", "First", "New", "Old", "Winter", "Sum
 
 
 def number_like(rng):
-    """A number as it appears in ordinary (non-address) text."""
-    k = rng.randrange(14)
+    """A number as it appears in ordinary (non-address) text. Shapes that are common in
+    addresses (ranges like 12-14, 3/7, ordinals like 25. or 1º, "No. 5", "#5", short
+    alphanumeric codes, spaced digit groups like 403 00) are deliberately excluded:
+    teaching the model those are "outside" costs parsing accuracy."""
+    k = rng.randrange(9)
     n = rng.choice([rng.randrange(1, 13), rng.randrange(1, 100), rng.randrange(1, 2000)])
     if k == 0:
         return f"{n}.{rng.randrange(100):02d}"                                    # price / decimal
     if k == 1:
         return f"{rng.randrange(24)}:{rng.choice(['00', '15', '30', '45', f'{rng.randrange(60):02d}'])}"  # time
     if k == 2:
-        return f"{rng.randrange(1, 13)}{rng.choice(['am', 'pm', ' am', ' pm', 'h', 'h30', 'h12'])}"
+        return f"{rng.randrange(1, 13)}{rng.choice(['am', 'pm', ' am', ' pm', 'h30', 'h12'])}"
     if k == 3:
-        return ".".join(str(rng.randrange(0, 20)) for _ in range(rng.randrange(2, 4)))   # version
+        return ".".join(str(rng.randrange(0, 20)) for _ in range(3))             # version x.y.z
     if k == 4:
-        return f"{rng.randrange(10)}-{rng.randrange(10)}"                           # score / range
+        return f"{n}{rng.choice(['%', ' %', 'x', ' kg', ' km', ' min', 'GB', ' MB', '€', ' €', ' USD', ' euro'])}"
     if k == 5:
-        return f"{n}{rng.choice(['st', 'nd', 'rd', 'th', '.', 'º', 'e'])}"          # ordinal
-    if k == 6:
-        return f"{n}{rng.choice(['%', ' %', 'x', ' kg', ' km', ' min', 'GB', ' MB', '€', ' €', '$', ' USD'])}"
+        return rng.choice(["$", "€", "£", "v"]) + str(n)
+    if k == 6:   # long tracking / serial codes only (short ones look like postcodes)
+        return "".join(rng.choice("ABCDEFGHJKLMNPRSTUVWXYZ0123456789") for _ in range(rng.randrange(11, 20)))
     if k == 7:
-        return rng.choice(["$", "€", "£", "#", "No. ", "v", "V", "x"]) + str(n)
-    if k == 8:
-        return f"{n}/{rng.randrange(1, 100)}"
-    if k == 9:
-        return "".join(rng.choice("ABCDEFGHJKLMNPRSTUVWXYZ0123456789") for _ in range(rng.randrange(4, 14)))
-    if k == 10:
-        return f"{n},{rng.randrange(1000):03d}" if rng.random() < .5 else f"{n} {rng.randrange(1000):03d}"
+        return f"{rng.randrange(1, 10)},{rng.randrange(1000):03d}.{rng.randrange(100):02d}"   # 1,234.56
     return str(n)
 
 

@@ -87,13 +87,21 @@ def main():
     groups = collections.defaultdict(list)  # kind -> [(score, positive)]
     exact = collections.Counter()
     total = collections.Counter()
+    phone = collections.Counter()   # gold phone spans found exactly / missed; predicted phones that are wrong
     for text, tags, src in zip(rows["text"], rows["tags"], rows["source"]):
-        pos = any(c != "." for c in tags)
+        pos = any(c not in ".jJ" for c in tags)   # j = phone, which is not an address component
         kind = "negative" if src == "negative" else "embedded" if src.endswith("+context") else "address"
         s = p.address_score(text)
         groups[kind].append((s, pos))
         total[kind] += 1
-        exact[kind] += as_counter(p.parse(text)) == as_counter(spans_from_tags(text, tags))
+        pred = p.parse(text)
+        gold = spans_from_tags(text, tags)
+        exact[kind] += as_counter(pred) == as_counter(gold)
+        gp = as_counter([x for x in gold if x[0] == "phone"])
+        pp = as_counter([x for x in pred if x[0] == "phone"])
+        phone["gold"] += sum(gp.values())
+        phone["found"] += sum((gp & pp).values())
+        phone["predicted"] += sum(pp.values())
 
     allp = [s for g in groups.values() for s, pos in g if pos]
     alln = [s for g in groups.values() for s, pos in g if not pos]
@@ -104,6 +112,9 @@ def main():
     print("components exactly right (non-address text must be left out):")
     for k in ("address", "embedded", "negative"):
         print(f"  {k:9s} {exact[k] / max(1, total[k]):.3f}  (n={total[k]})")
+    if phone["gold"]:
+        print(f"\nphone numbers: {phone['found'] / phone['gold']:.3f} of {phone['gold']} found exactly, "
+              f"{phone['found'] / max(1, phone['predicted']):.3f} of {phone['predicted']} predicted phones right")
     print("\nthreshold  precision  recall  false-positive rate  | addresses  embedded  negatives flagged")
     for th in (0.1, 0.3, 0.5, 0.7, 0.9, 0.95):
         tp = sum(s >= th for s in allp)

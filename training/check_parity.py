@@ -22,7 +22,7 @@ def main():
     args = ap.parse_args()
     ref = TokenParser(args.model_dir, dequantize=True)
     nat = addressparser_native.Parser(os.path.join(args.model_dir, "model.bin"))
-    texts = load_stratified("test", args.n)["text"] + load_split("atp_real_test")["text"]
+    texts = list(load_stratified("test", args.n)["text"]) + list(load_split("atp_real_test")["text"])
     texts += [line.split('"text": "')[1].split('"')[0] for line in open(os.path.join(os.path.dirname(__file__), "..", "tests", "gold.jsonl"))]
     bad = 0
     for t in texts:

@@ -65,7 +65,7 @@ def main():
         "config": {
             "table_size": cfg["table_size"], "dim": cfg["dim"], "conv": cfg["conv"], "layers": cfg["layers"],
             "dilations": [(1, 2, 4, 8)[i % 4] for i in range(cfg["layers"])],
-            "max_ngrams": MAX_NGRAMS, "max_token_chars": MAX_TOKEN_CHARS, "labels": list(LABELS),
+            "max_ngrams": MAX_NGRAMS, "max_token_chars": MAX_TOKEN_CHARS, "labels": list(LABELS[: (len(sd["out.bias"]) - 1) // 2]),
         },
         "tensors": {},
     }

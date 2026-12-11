@@ -203,8 +203,8 @@ def render_batch(batch):
                 src += "+context"
             out.append((split, res[0], tags_for(*res), cc, src))
             if rng.random() < P_PURE_NEGATIVE:
-                t = _worker["neg"].pure()
-                out.append(("train", t, "." * len(t), cc, "negative"))
+                t, sp = _worker["neg"].pure()
+                out.append(("train", t, tags_for(t, sp), cc, "negative"))
         else:
             out.append((split, res[0], tags_for(*res), cc, src))
             if rng.random() < P_SCORE_TEST:
@@ -212,8 +212,8 @@ def render_batch(batch):
                 out.append(("score_test", res[0], tags_for(*res), cc, src))
                 et, es = neg.embed(*res)
                 out.append(("score_test", et, tags_for(et, es), cc, src + "+context"))
-                t = neg.pure()
-                out.append(("score_test", t, "." * len(t), cc, "negative"))
+                t, sp = neg.pure()
+                out.append(("score_test", t, tags_for(t, sp), cc, "negative"))
     return out
 
 

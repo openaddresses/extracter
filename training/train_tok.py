@@ -21,12 +21,14 @@ from torch.utils.data import DataLoader, IterableDataset, get_worker_info
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
 sys.path.insert(0, os.path.dirname(__file__))
 
-from addressparser.labels import begin_tag, inside_tag  # noqa: E402
+from addressparser.labels import LABELS, begin_tag, inside_tag  # noqa: E402
 from addressparser.model import TokenTagger  # noqa: E402
 from addressparser.tokens import token_features, token_tags, tokenize  # noqa: E402
 from train import DATA, load_split, load_stratified  # noqa: E402
 
 ROOT = os.path.join(os.path.dirname(__file__), "..")
+# tags from the "phone" label on are not address components (the address score ignores them)
+PHONE_TAG = 1 + 2 * LABELS.index("phone")
 MAX_TOKENS = 48
 MAX_FEATS = 40  # must cover every feature a token can have (6 + 4 + MAX_NGRAMS)
 
@@ -139,7 +141,7 @@ def evaluate_score(model, rows, table_size, device):
         pred = logits.argmax(-1).cpu()
         exact += ((pred == y) | (y == -100)).all(1).sum().item()
         scores += torch.sigmoid(sc.float()).cpu().tolist()
-        labels += (y > 0).any(1).tolist()
+        labels += ((y > 0) & (y < PHONE_TAG)).any(1).tolist()
     model.train()
     pos = [s for s, l in zip(scores, labels) if l]
     neg = [s for s, l in zip(scores, labels) if not l]
@@ -203,6 +205,12 @@ def main():
                         score=with_score).to(args.device)
     if args.init:
         state = torch.load(args.init, map_location="cpu")["state_dict"]
+        # a model with more labels: keep the old output rows, the new ones start fresh
+        for k in ("out.weight", "out.bias"):
+            new = model.state_dict()[k].clone()
+            if state[k].shape != new.shape:
+                new[: state[k].shape[0]] = state[k]
+                state[k] = new
         missing, unexpected = model.load_state_dict(state, strict=False)
         print(f"initialised from {args.init} (missing {missing}, unexpected {unexpected})", flush=True)
     n_emb = model.emb.weight.numel()
@@ -221,7 +229,7 @@ def main():
         y = y.to(args.device)
         if with_score:
             logits, sc = model(feats.to(args.device), mask.to(args.device), with_score=True)
-            target = (y > 0).any(1).float()  # contains an address: any token has a label
+            target = ((y > 0) & (y < PHONE_TAG)).any(1).float()  # contains an address (phone doesn't count)
             loss = loss_fn(logits.reshape(-1, logits.shape[-1]), y.reshape(-1)) + \
                 args.score_weight * nn.functional.binary_cross_entropy_with_logits(sc, target)
         else:
