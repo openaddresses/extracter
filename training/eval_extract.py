@@ -5,7 +5,8 @@ with --synthetic N, N held-out generated pages (training/pages.py, test split).
 
 An expected address is found when one address match covers at least 80% of its characters
 (a match may also take in a business name line above it). A predicted address match is
-correct when it covers 80% of some expected address. Phone numbers must match exactly
+correct when it covers 80% of some expected address; "exact" counts expected addresses matched
+character for character (ignoring surrounding spaces and trailing , . ;). Phone numbers must match exactly
 (ignoring surrounding whitespace).
 
 Usage: uv run python training/eval_extract.py checkpoints/tok-v9/model.bin [--synthetic 500] [--no-finder]
@@ -44,7 +45,7 @@ def covered(a, b, gold):
 
 class Tally:
     def __init__(self):
-        self.n = {k: 0 for k in ("addr_gold", "addr_found", "addr_pred", "addr_ok",
+        self.n = {k: 0 for k in ("addr_gold", "addr_found", "addr_exact", "addr_pred", "addr_ok",
                                  "phone_gold", "phone_found", "phone_pred", "phone_ok")}
 
     def add(self, text, matches, addr_gold, phone_gold, show=False, name=""):
@@ -59,12 +60,15 @@ class Tally:
         ok = [any(covered(a, b, g) >= 0.8 for g in addr_gold) for a, b in addrs]
         n["addr_found"] += sum(found)
         n["addr_ok"] += sum(ok)
-        def stripped(a, b):
+
+        def stripped(a, b, punct=""):
             while a < b and text[a].isspace():
                 a += 1
-            while b > a and text[b - 1].isspace():
+            while b > a and (text[b - 1].isspace() or text[b - 1] in punct):
                 b -= 1
             return a, b
+        exact = {stripped(a, b, ",.;") for a, b in addrs}
+        n["addr_exact"] += sum(stripped(a, b, ",.;") in exact for a, b in addr_gold)
         pg = {stripped(a, b) for a, b in phone_gold}
         pp = [stripped(a, b) for a, b in phones]
         n["phone_found"] += sum(g in set(pp) for g in pg)
@@ -81,6 +85,7 @@ class Tally:
         n = self.n
         r = lambda a, b: f"{a / b:.3f}" if b else "n/a"  # noqa: E731
         print(f"{label}: addresses recall {r(n['addr_found'], n['addr_gold'])} precision {r(n['addr_ok'], n['addr_pred'])}"
+              f" exact {r(n['addr_exact'], n['addr_gold'])}"
               f" | phones recall {r(n['phone_found'], n['phone_gold'])} precision {r(n['phone_ok'], n['phone_pred'])}")
 
 
@@ -88,6 +93,9 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("model")
     ap.add_argument("--synthetic", type=int, default=0, help="also score this many held-out generated pages")
+    ap.add_argument("--jobs", type=int, default=0, help="also score this many held-out generated job-posting pages")
+    ap.add_argument("--pages", nargs="+", default=["tests/pages.jsonl", "tests/jobs.jsonl"],
+                    help="hand-written page files (relative to the repo)")
     ap.add_argument("--no-finder", action="store_true", help="tag every window with the full model")
     ap.add_argument("--threshold", type=float, help="finder threshold (default: the library's)")
     ap.add_argument("--bench", type=int, default=0, help="also time a mostly-prose document of this many words")
@@ -101,31 +109,35 @@ def main():
         kw["finder_context"] = args.context
     print(f"finder: {'off' if args.no_finder or not p.has_finder else 'on'}")
 
-    t = Tally()
-    print("hand-written pages:")
     words = secs = 0
-    for line in open(os.path.join(ROOT, "tests", "pages.jsonl"), encoding="utf-8"):
-        page = json.loads(line)
-        text = page["text"]
-        t0 = time.perf_counter()
-        ms = p.extract(text, **kw)
-        secs += time.perf_counter() - t0
-        words += len(text.split())
-        t.add(text, ms, gold_spans(text, page["addresses"]), gold_spans(text, page["phones"]), show=True, name=page["name"])
-    t.report("hand-written pages")
+    for path in args.pages:
+        t = Tally()
+        print(f"hand-written pages ({path}):")
+        for line in open(os.path.join(ROOT, path), encoding="utf-8"):
+            page = json.loads(line)
+            text = page["text"]
+            t0 = time.perf_counter()
+            ms = p.extract(text, **kw)
+            secs += time.perf_counter() - t0
+            words += len(text.split())
+            t.add(text, ms, gold_spans(text, page["addresses"]), gold_spans(text, page["phones"]), show=True,
+                  name=page["name"])
+        t.report(f"hand-written pages ({os.path.basename(path)})")
 
-    if args.synthetic:
+    for n, p_jobs, label in ((args.synthetic, 0.0, "synthetic pages"), (args.jobs, 1.0, "synthetic job pages")):
+        if not n:
+            continue
         from pages import PageGenerator
-        gen = PageGenerator("test", seed=99)
+        gen = PageGenerator("test", seed=99, p_jobs=p_jobs)
         ts = Tally()
-        for _ in range(args.synthetic):
+        for _ in range(n):
             text, _, gold = gen.page()
             t0 = time.perf_counter()
             ms = p.extract(text, **kw)
             secs += time.perf_counter() - t0
             words += len(text.split())
             ts.add(text, ms, [(a, b) for a, b, k in gold if k == "address"], [(a, b) for a, b, k in gold if k == "phone"])
-        ts.report(f"synthetic pages (n={args.synthetic})")
+        ts.report(f"{label} (n={n})")
     print(f"extract speed: {secs / max(1, words) * 1e6:.1f} µs per word ({words} words)")
 
     if args.bench:

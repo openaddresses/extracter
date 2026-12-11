@@ -63,15 +63,15 @@ def collate(examples, pad):
 
 
 class Pages(IterableDataset):
-    def __init__(self, model_bin, seed, n_addresses):
-        self.model_bin, self.seed, self.n_addresses = model_bin, seed, n_addresses
+    def __init__(self, model_bin, seed, n_addresses, p_jobs=0.0):
+        self.model_bin, self.seed, self.n_addresses, self.p_jobs = model_bin, seed, n_addresses, p_jobs
 
     def __iter__(self):
         from addressparser_native import Parser
         from pages import PageGenerator
         wi = get_worker_info()
         wid = wi.id if wi else 0
-        gen = PageGenerator("train", seed=self.seed * 1000 + wid, n_addresses=self.n_addresses)
+        gen = PageGenerator("train", seed=self.seed * 1000 + wid, n_addresses=self.n_addresses, p_jobs=self.p_jobs)
         parser = Parser(self.model_bin)
         rng = random.Random(self.seed * 7 + wid)
         while True:
@@ -138,6 +138,7 @@ def main():
     ap.add_argument("--eval-every", type=int, default=2000)
     ap.add_argument("--threads", type=int, default=4)
     ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--p-jobs", type=float, default=0.0, help="share of pages that are job postings (jobs.py)")
     args = ap.parse_args()
     torch.manual_seed(args.seed)
     torch.set_num_threads(args.threads)
@@ -159,7 +160,7 @@ def main():
     held = [collate(held[i:i + 32], embedder.pad) for i in range(0, len(held), 32)]
     del gen
 
-    loader = DataLoader(Pages(model_bin, args.seed, args.addresses), batch_size=args.batch, num_workers=args.workers,
+    loader = DataLoader(Pages(model_bin, args.seed, args.addresses, args.p_jobs), batch_size=args.batch, num_workers=args.workers,
                         collate_fn=functools.partial(collate, pad=embedder.pad), persistent_workers=args.workers > 0,
                         prefetch_factor=4 if args.workers else None)
     opt = torch.optim.AdamW(finder.parameters(), lr=args.lr, weight_decay=0.01)

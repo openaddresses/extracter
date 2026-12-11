@@ -64,8 +64,9 @@ def collate(examples, table_size):
 
 
 class Shards(IterableDataset):
-    def __init__(self, split, table_size, batch, seed, real_weight=0.0, hard_frac=0.0, hard_embed_frac=0.0):
-        self.hard_frac, self.hard_embed_frac = hard_frac, hard_embed_frac
+    def __init__(self, split, table_size, batch, seed, real_weight=0.0, hard_frac=0.0, hard_embed_frac=0.0,
+                 jobs_frac=0.0):
+        self.hard_frac, self.hard_embed_frac, self.jobs_frac = hard_frac, hard_embed_frac, jobs_frac
         self.files = sorted(glob.glob(os.path.join(os.environ.get("ADDRESSPARSER_DATA", DATA), split, "*.parquet")))
         self.real = load_split("atp_real_train") if real_weight else None
         self.real_weight = real_weight
@@ -89,6 +90,11 @@ class Shards(IterableDataset):
                     if shapes.ok(h):
                         return h
                 return h
+        jobs = None
+        if self.jobs_frac:
+            from jobs import JobText
+            from pages import load_names
+            jobs = JobText("train", seed=self.seed * 1000 + wid, names=load_names("train", 20_000))
         while True:
             rng.shuffle(files)
             for f in files:
@@ -119,6 +125,8 @@ class Shards(IterableDataset):
                                         t, g = h + sep + t, "." * (len(h) + len(sep)) + g
                                 out.append((t, g))
                             pairs = out
+                        if jobs:   # job-posting and store-listing text (training/jobs.py)
+                            pairs = [jobs.example() if rng.random() < self.jobs_frac else p for p in pairs]
                         ex = [encode(t, g, self.table_size) for t, g in pairs]
                     yield collate(ex, self.table_size)
 
@@ -197,6 +205,7 @@ def main():
     ap.add_argument("--warmup", type=int, default=1000)
     ap.add_argument("--hard-frac", type=float, default=0.0, help="share of training rows replaced by hard negatives")
     ap.add_argument("--hard-embed-frac", type=float, default=0.0, help="share of rows with a hard negative attached")
+    ap.add_argument("--jobs-frac", type=float, default=0.0, help="share of rows replaced by job-posting text (jobs.py)")
     ap.add_argument("--score-weight", type=float, default=0.5, help="weight of the address-score loss (0: no score head)")
     ap.add_argument("--device", default="mps" if torch.backends.mps.is_available() else "cpu")
     args = ap.parse_args()
@@ -230,7 +239,8 @@ def main():
     sched = torch.optim.lr_scheduler.LambdaLR(
         opt, lambda s: min(1, (s + 1) / warm) * 0.5 * (1 + math.cos(math.pi * min(1, s / args.steps))))
     loss_fn = nn.CrossEntropyLoss(ignore_index=-100)
-    loader = DataLoader(Shards("train", table, args.batch, 1, args.real_weight, args.hard_frac, args.hard_embed_frac), batch_size=None,
+    loader = DataLoader(Shards("train", table, args.batch, 1, args.real_weight, args.hard_frac, args.hard_embed_frac,
+                               args.jobs_frac), batch_size=None,
                         num_workers=args.workers, prefetch_factor=4, persistent_workers=True)
     log = open(os.path.join(out, "log.jsonl"), "a")
     best, running, t0 = -1, 0.0, time.time()

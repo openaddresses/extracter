@@ -71,9 +71,23 @@ def load_names(split, limit):
     return out
 
 
+def job_block(text, tags):
+    """A jobs.py (text, tags) piece -> page pieces: the tagged extent is the address."""
+    idx = [i for i, c in enumerate(tags) if c != "." and c.lower() != "j"]
+    if not idx:
+        return [(text, None)]
+    a, b = idx[0], idx[-1] + 1
+    return [(text[:a], None), (text[a:b], "a"), (text[b:], None)]
+
+
 class PageGenerator:
-    def __init__(self, split="train", seed=0, n_addresses=None):
+    def __init__(self, split="train", seed=0, n_addresses=None, p_jobs=0.0):
         self.rng = random.Random(seed)
+        self.p_jobs = p_jobs
+        self.jobs = None
+        if p_jobs:
+            from jobs import JobText
+            self.jobs = JobText(split, seed=seed + 2, names=load_names("train" if split == "train" else "test", 20_000))
         dsplit = "train" if split == "train" else "test"
         self.addresses = load_addresses(dsplit, n_addresses or (400_000 if split == "train" else 30_000))
         self.real = load_addresses("atp_real_train" if split == "train" else "atp_real_test", 10_000)
@@ -136,6 +150,8 @@ class PageGenerator:
         rng = self.rng
         # one language per page for prose (English more often, as on the web)
         self.lang = "sentence:eng" if rng.random() < 0.35 else (rng.choice(self.langs) if self.langs else "sentence")
+        if self.jobs and rng.random() < self.p_jobs:
+            return self.job_page(max_chars)
         n_addr = 0 if rng.random() < 0.25 else rng.choice([1, 1, 1, 2, 2, 3, 4])
         n_phone = rng.choice([0, 0, 1, 1, 1, 2, 3])
         n_fill = rng.randrange(2, 16)
@@ -180,6 +196,26 @@ class PageGenerator:
                     pieces.append(block)
                 else:             # bare address on its own
                     pieces.append([(self.address(multiline=rng.random() < 0.5), "a")])
+        return self.assemble(pieces, max_chars)
+
+    def job_page(self, max_chars):
+        """One or more job postings (training/jobs.py), maybe with ordinary page text between."""
+        rng = self.rng
+        self.lang = "sentence:eng"
+        pieces, target = [], rng.randrange(300, max_chars)
+        while sum(len(t) for b in pieces for t, _ in b) < target:
+            for t, g in self.jobs.page_pieces(self.pool.get(self.lang) or self.sentences):
+                pieces.append(job_block(t, g))
+            if rng.random() < 0.3:
+                pieces.append([(self.filler(), None)])
+            if rng.random() < 0.2:
+                t, sp = self.neg.phone_line()
+                a, b, _ = sp[0]
+                pieces.append([(t[:a], None), (t[a:b], "p"), (t[b:], None)])
+        return self.assemble(pieces, max_chars)
+
+    def assemble(self, pieces, max_chars):
+        rng = self.rng
         text, labels, gold = "", [], []
         for i, block in enumerate(pieces):
             if i:
