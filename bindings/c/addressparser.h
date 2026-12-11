@@ -32,6 +32,7 @@ extern "C" {
 
 typedef struct ApParser ap_parser;
 typedef struct ApResult ap_result;
+typedef struct ApMatches ap_matches;
 
 typedef struct {
     const char *label;  /* NUL-terminated, owned by the result */
@@ -58,6 +59,27 @@ ap_result *ap_parse(const ap_parser *p, const char *text, size_t len);
  * address-score head. Words that are not part of an address are also left out of
  * ap_parse results. */
 float ap_address_score(const ap_parser *p, const char *text, size_t len);
+
+/* One address or phone number found by ap_extract. Strings and components are owned
+ * by the ap_matches; read components with ap_result_len/ap_result_get, don't free them. */
+typedef struct {
+    const char *kind;   /* "address" or "phone" */
+    const char *text;   /* the matched input text */
+    size_t start;       /* offsets into the input in Unicode code points */
+    size_t end;
+    size_t start_byte;  /* offsets into the input in UTF-8 bytes */
+    size_t end_byte;
+    float score;        /* address score; -1 for phone matches */
+    const ap_result *components;  /* offsets into the whole input */
+} ap_match;
+
+/* Find addresses and phone numbers anywhere in a long text (a web page, an email).
+ * Address matches scoring below min_score are dropped (0.5 is a good default).
+ * Release with ap_matches_free. */
+ap_matches *ap_extract(const ap_parser *p, const char *text, size_t len, float min_score);
+size_t ap_matches_len(const ap_matches *m);
+ap_match ap_matches_get(const ap_matches *m, size_t i);
+void ap_matches_free(ap_matches *m);
 size_t ap_result_len(const ap_result *r);
 /* Component i in input order; strings stay valid until ap_result_free. */
 ap_component ap_result_get(const ap_result *r, size_t i);

@@ -122,3 +122,35 @@ pub unsafe extern "C" fn ap_parse(p: *const u8, n: usize) -> usize {
     });
     set_out(json)
 }
+
+/// Find addresses and phone numbers in `n` bytes of UTF-8 text. Returns the length of a
+/// JSON document at `ap_out_ptr()`:
+/// {"matches": [[kind, text, start, end, score|null, [[label, value, start, end], ...]], ...]}
+/// with offsets in code points of the input.
+///
+/// # Safety
+/// `p..p+n` must be readable UTF-8.
+#[no_mangle]
+pub unsafe extern "C" fn ap_extract(p: *const u8, n: usize, min_score: f32) -> usize {
+    let text = String::from_utf8_lossy(std::slice::from_raw_parts(p, n)).into_owned();
+    let json = STATE.with(|st| {
+        let st = st.borrow();
+        let Some(State { parser, .. }) = st.as_ref() else {
+            return r#"{"error":"model not loaded"}"#.to_string();
+        };
+        let matches: Vec<serde_json::Value> = parser
+            .extract(&text, min_score)
+            .into_iter()
+            .map(|m| {
+                let comps: Vec<serde_json::Value> = m
+                    .components
+                    .iter()
+                    .map(|c| serde_json::json!([c.label, c.value, c.start, c.end]))
+                    .collect();
+                serde_json::json!([m.kind, m.text, m.start, m.end, m.score, comps])
+            })
+            .collect();
+        serde_json::json!({ "matches": matches }).to_string()
+    });
+    set_out(json)
+}

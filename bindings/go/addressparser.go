@@ -112,6 +112,54 @@ func (p *Parser) Parse(text string) []Component {
 	return out
 }
 
+// Match is an address or phone number found by Extract.
+type Match struct {
+	Kind       string // "address" or "phone"
+	Text       string
+	Start, End int // offsets in Unicode code points
+	StartByte  int // offsets in bytes: text[StartByte:EndByte] == Text
+	EndByte    int
+	Score      float32 // address score; -1 for phone matches
+	Components []Component
+}
+
+// Extract finds addresses and phone numbers anywhere in a long text (a web page, an
+// email), in order. Address matches scoring below minScore are dropped (0.5 is a good
+// default). Component offsets point into the whole text.
+func (p *Parser) Extract(text string, minScore float32) []Match {
+	if p.p == nil {
+		panic("addressparser: Extract on closed Parser")
+	}
+	var ctext *C.char
+	if len(text) > 0 {
+		ctext = (*C.char)(unsafe.Pointer(unsafe.StringData(text)))
+	}
+	ms := C.ap_extract(p.p, ctext, C.size_t(len(text)), C.float(minScore))
+	runtime.KeepAlive(text)
+	defer C.ap_matches_free(ms)
+	n := int(C.ap_matches_len(ms))
+	out := make([]Match, n)
+	for i := 0; i < n; i++ {
+		m := C.ap_matches_get(ms, C.size_t(i))
+		k := int(C.ap_result_len(m.components))
+		comps := make([]Component, k)
+		for j := 0; j < k; j++ {
+			c := C.ap_result_get(m.components, C.size_t(j))
+			comps[j] = Component{
+				Label: C.GoString(c.label), Value: C.GoString(c.value),
+				Start: int(c.start), End: int(c.end), StartByte: int(c.start_byte), EndByte: int(c.end_byte),
+			}
+		}
+		out[i] = Match{
+			Kind: C.GoString(m.kind), Text: C.GoString(m.text),
+			Start: int(m.start), End: int(m.end), StartByte: int(m.start_byte), EndByte: int(m.end_byte),
+			Score: float32(m.score), Components: comps,
+		}
+	}
+	runtime.KeepAlive(p)
+	return out
+}
+
 // AddressScore returns the probability (0..1) that text contains an address. ok is false
 // for models without an address-score head. Words that are not part of an address are
 // also left out of Parse results.

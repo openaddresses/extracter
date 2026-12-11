@@ -77,6 +77,26 @@ export class AddressParser {
     return this.#raw(text).components.map(([label, value, s, e]) => ({ label, value, start: idx[s], end: idx[e] }));
   }
 
+  /**
+   * Addresses and phone numbers found anywhere in a long text (a web page, an email), in
+   * order: [{kind: "address"|"phone", text, start, end, score, components: [{label, value,
+   * start, end}]}]. Offsets are string indices into the text. Address matches scoring below
+   * minScore are dropped; score is null for phone numbers.
+   */
+  extract(text, { minScore = 0.5 } = {}) {
+    const x = this.#x, b = enc.encode(text), p = x.ap_alloc(Math.max(1, b.length));
+    new Uint8Array(x.memory.buffer, p, b.length).set(b);
+    const n = x.ap_extract(p, b.length, minScore);
+    x.ap_free(p, Math.max(1, b.length));
+    const r = JSON.parse(dec.decode(new Uint8Array(x.memory.buffer, x.ap_out_ptr(), n)));
+    if (r.error) throw new Error("addressparser: " + r.error);
+    const idx = utf16Index(text);
+    return r.matches.map(([kind, t, s, e, score, comps]) => ({
+      kind, text: t, start: idx[s], end: idx[e], score,
+      components: comps.map(([label, value, cs, ce]) => ({ label, value, start: idx[cs], end: idx[ce] })),
+    }));
+  }
+
   /** {label: value}; a repeated label's values are joined with a space. */
   parseMap(text) {
     const m = {};

@@ -44,12 +44,34 @@ Older models (before tok-v4) have no score head; the calls then return:
 | Java | `Float parser.addressScore(text)` | `null` |
 
 It also has a `phone` label: telephone and fax numbers come out as their
-own component (`(617) 555-0134`). Phone numbers don't count toward the address score, and the
+own component (`(617) 555-0134`), including after lead words like "Tel:" or "Call", which
+stay outside the number. Phone numbers don't count toward the address score, and the
 libpostal-compatible interfaces leave them out because libpostal has no such label.
 
 A threshold of 0.5 suits most uses; see the precision and recall table in the main README
 to choose a stricter one. Short fragments that are plausible parts of an address (`Paris`,
 `Main Street`, `90210`) score as addresses, because geocoder queries look like that.
+
+## Finding addresses in long text
+
+`parse` handles a single address and reads at most 256 characters. To pull every address and
+phone number out of a web page, an email or a pasted document, use `extract`. Each match has
+its kind (`address` or `phone`), text, offsets into the input, address score (none for phone
+numbers) and parsed components, whose offsets also point into the whole input. Address
+matches scoring below the minimum score (0.5 by default) are dropped.
+
+| Language | Call | Returns |
+|---|---|---|
+| Rust | `parser.extract(text, 0.5)` | `Vec<Match>` |
+| Python | `parser.extract(text, min_score=0.5)` | list of dicts: `kind`, `text`, `start`, `end`, `score`, `components` |
+| JavaScript | `parser.extract(text, { minScore: 0.5 })` | `[{kind, text, start, end, score, components}]` (string indices) |
+| C | `ap_extract(p, text, len, 0.5f)`, then `ap_matches_len` / `ap_matches_get` / `ap_matches_free` | `ap_match` with an `ap_result *components` |
+| C++ | `parser.extract(text, 0.5f)` | `std::vector<Match>` |
+| Go | `parser.Extract(text, 0.5)` | `[]Match` (`Score` is -1 for phone numbers) |
+| Java | `parser.extract(text, 0.5f)` | `List<Match>` (UTF-16 offsets; `score` null for phones) |
+
+`bindings/c/extract_example.c` prints every match in a text file; the Java
+`ExtractExample` does the same. It takes about 30 ms per 1,000 words natively.
 
 ## Switching from libpostal
 

@@ -27,3 +27,11 @@ if (sAddr !== null) {
   assert.ok(sAddr > 0.5 && parser.addressScore("hello, how are you doing today?") < 0.5);
   console.log("ok address score");
 }
+
+// extract() over a long text
+const page = "Welcome! Large pizza $14.99. Visit us:\nJoe's Pizza\n221 Main St\nBoston, MA 02110\nPhone: (617) 555-0134\nOpen daily 11am-10pm. ".repeat(3);
+const found = parser.extract(page);
+for (const m of found) assert.equal(page.slice(m.start, m.end), m.text);
+assert.ok(found.some(m => m.kind === "address" && m.components.some(c => c.label === "postcode" && c.value === "02110")));
+assert.equal(found.filter(m => m.kind === "address").length, 3);
+console.log("ok extract");

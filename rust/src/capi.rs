@@ -32,6 +32,35 @@ pub struct ApComponent {
     pub end_byte: usize,
 }
 
+pub struct ApMatches {
+    matches: Vec<crate::Match>,
+    kinds: Vec<CString>,
+    texts: Vec<CString>,
+    components: Vec<ApResult>,
+}
+
+/// One extracted match. Strings and `components` are owned by the ap_matches.
+#[repr(C)]
+pub struct ApMatch {
+    /// "address" or "phone"
+    pub kind: *const c_char,
+    pub text: *const c_char,
+    pub start: usize,
+    pub end: usize,
+    pub start_byte: usize,
+    pub end_byte: usize,
+    /// address score, or -1 for phone matches and models without a score head
+    pub score: f32,
+    /// read with ap_result_len / ap_result_get; do not free
+    pub components: *const ApResult,
+}
+
+fn result_from(comps: Vec<Component>) -> ApResult {
+    let labels = comps.iter().map(|c| CString::new(c.label).unwrap()).collect();
+    let values = comps.iter().map(|c| CString::new(c.value.replace('\0', " ")).unwrap()).collect();
+    ApResult { comps, labels, values }
+}
+
 fn set_err(err: *mut *mut c_char, msg: String) {
     if !err.is_null() {
         let msg = CString::new(msg.replace('\0', " ")).unwrap();
@@ -106,10 +135,75 @@ pub unsafe extern "C" fn ap_parse(p: *const ApParser, text: *const c_char, len: 
     }
     let bytes = if text.is_null() { &[][..] } else { std::slice::from_raw_parts(text as *const u8, len) };
     let text = String::from_utf8_lossy(bytes);
-    let comps = (*p).0.parse(&text);
-    let labels = comps.iter().map(|c| CString::new(c.label).unwrap()).collect();
-    let values = comps.iter().map(|c| CString::new(c.value.replace('\0', " ")).unwrap()).collect();
-    Box::into_raw(Box::new(ApResult { comps, labels, values }))
+    Box::into_raw(Box::new(result_from((*p).0.parse(&text))))
+}
+
+/// Find addresses and phone numbers anywhere in `len` bytes of UTF-8 text (a web page, an
+/// email). Address matches scoring below `min_score` are dropped (0.5 is a good default).
+/// Release with `ap_matches_free`.
+///
+/// # Safety
+/// `p` must be a live parser; `text..text+len` must be readable.
+#[no_mangle]
+pub unsafe extern "C" fn ap_extract(p: *const ApParser, text: *const c_char, len: usize, min_score: f32) -> *mut ApMatches {
+    if p.is_null() {
+        return ptr::null_mut();
+    }
+    let bytes = if text.is_null() { &[][..] } else { std::slice::from_raw_parts(text as *const u8, len) };
+    let text = String::from_utf8_lossy(bytes);
+    let matches = (*p).0.extract(&text, min_score);
+    let kinds = matches.iter().map(|m| CString::new(m.kind).unwrap()).collect();
+    let texts = matches.iter().map(|m| CString::new(m.text.replace('\0', " ")).unwrap()).collect();
+    let components = matches.iter().map(|m| result_from(m.components.clone())).collect();
+    Box::into_raw(Box::new(ApMatches { matches, kinds, texts, components }))
+}
+
+/// Number of matches.
+///
+/// # Safety
+/// `m` must be live or NULL.
+#[no_mangle]
+pub unsafe extern "C" fn ap_matches_len(m: *const ApMatches) -> usize {
+    m.as_ref().map_or(0, |m| m.matches.len())
+}
+
+/// Match `i` (in text order). Out-of-range `i` gives NULL strings.
+///
+/// # Safety
+/// `m` must be live.
+#[no_mangle]
+pub unsafe extern "C" fn ap_matches_get(m: *const ApMatches, i: usize) -> ApMatch {
+    match m.as_ref().and_then(|m| m.matches.get(i).map(|x| (m, x))) {
+        Some((m, x)) => ApMatch {
+            kind: m.kinds[i].as_ptr(),
+            text: m.texts[i].as_ptr(),
+            start: x.start,
+            end: x.end,
+            start_byte: x.start_byte,
+            end_byte: x.end_byte,
+            score: x.score.unwrap_or(-1.0),
+            components: &m.components[i],
+        },
+        None => ApMatch {
+            kind: ptr::null(),
+            text: ptr::null(),
+            start: 0,
+            end: 0,
+            start_byte: 0,
+            end_byte: 0,
+            score: -1.0,
+            components: ptr::null(),
+        },
+    }
+}
+
+/// # Safety
+/// `m` must come from `ap_extract` (or be NULL), freed once.
+#[no_mangle]
+pub unsafe extern "C" fn ap_matches_free(m: *mut ApMatches) {
+    if !m.is_null() {
+        drop(Box::from_raw(m));
+    }
 }
 
 /// Probability (0..1) that `len` bytes of UTF-8 text contain an address, or -1 if the

@@ -32,6 +32,16 @@ class Error : public std::runtime_error {
     using std::runtime_error::runtime_error;
 };
 
+// An address or phone number found by Parser::extract.
+struct Match {
+    std::string kind;  // "address" or "phone"
+    std::string text;
+    size_t start, end;            // offsets into the input in Unicode code points
+    size_t start_byte, end_byte;  // offsets into the input in UTF-8 bytes
+    std::optional<float> score;   // address score; empty for phone numbers
+    std::vector<Component> components;  // offsets into the whole input
+};
+
 class Parser {
   public:
     explicit Parser(const std::string &model_path) : p_(check(ap_parser_open(model_path.c_str(), &err_))) {}
@@ -84,6 +94,28 @@ class Parser {
         float s = ap_address_score(p_, text.data(), text.size());
         if (s < 0) return std::nullopt;
         return s;
+    }
+
+    // Addresses and phone numbers found anywhere in a long text (a web page, an email),
+    // in order. Address matches scoring below min_score are dropped.
+    std::vector<Match> extract(std::string_view text, float min_score = 0.5f) const {
+        ap_matches *ms = ap_extract(p_, text.data(), text.size(), min_score);
+        std::vector<Match> out;
+        size_t n = ap_matches_len(ms);
+        out.reserve(n);
+        for (size_t i = 0; i < n; i++) {
+            ap_match m = ap_matches_get(ms, i);
+            Match x{m.kind, m.text, m.start, m.end, m.start_byte, m.end_byte, std::nullopt, {}};
+            if (m.score >= 0) x.score = m.score;
+            size_t k = ap_result_len(m.components);
+            for (size_t j = 0; j < k; j++) {
+                ap_component c = ap_result_get(m.components, j);
+                x.components.push_back({c.label, c.value, c.start, c.end, c.start_byte, c.end_byte});
+            }
+            out.push_back(std::move(x));
+        }
+        ap_matches_free(ms);
+        return out;
     }
 
     static std::string version() { return ap_version(); }

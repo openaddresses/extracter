@@ -13,6 +13,8 @@ use unicode_normalization::UnicodeNormalization;
 
 mod model;
 pub mod compat;
+pub mod extract;
+pub use extract::Match;
 #[cfg(feature = "python")]
 mod python;
 #[cfg(target_arch = "wasm32")]
@@ -426,32 +428,7 @@ impl Parser {
     /// Parse into (label, start, end) char spans of the normalized text left in `s.chars`.
     pub fn parse_spans(&self, text: &str, s: &mut Scratch) -> usize {
         // newlines -> ", " (as the Python parser does), cap length
-        s.chars.clear();
-        s.orig.clear();
-        let mut in_nl = false;
-        let mut byte = 0;
-        for (cp, c) in text.chars().enumerate() {
-            let here = (cp, byte, c.len_utf8());
-            byte += c.len_utf8();
-            if c == '\r' || c == '\n' {
-                if !in_nl {
-                    s.chars.push(',');
-                    s.chars.push(' ');
-                    s.orig.push(here);
-                    s.orig.push(here);
-                }
-                in_nl = true;
-                continue;
-            }
-            in_nl = false;
-            s.chars.push(c);
-            s.orig.push(here);
-            if s.chars.len() >= MAX_LEN {
-                break;
-            }
-        }
-        s.chars.truncate(MAX_LEN);
-        s.orig.truncate(MAX_LEN);
+        extract::normalize(text, &mut s.chars, &mut s.orig, MAX_LEN);
         tokenize(&s.chars, &mut s.toks);
         if s.toks.is_empty() {
             s.spans.clear();
@@ -552,6 +529,29 @@ mod tests {
                 assert_eq!(cps, c.value);
             }
         }
+    }
+
+    #[test]
+    fn extract_finds_addresses_past_the_parse_limit() {
+        let path = std::env::var("ADDRESSPARSER_MODEL")
+            .unwrap_or_else(|_| concat!(env!("CARGO_MANIFEST_DIR"), "/../checkpoints/tok-v8/model.bin").into());
+        let Ok(p) = Parser::from_file(&path) else { return };
+        if !p.labels().contains(&"phone") {
+            return;
+        }
+        let filler = "We love hearing from our customers and we are open every day of the week. ".repeat(20);
+        let text = format!("{filler}\nJoe's Pizza\n221 Main St\nBoston, MA 02110\nPhone: (617) 555-0134\n{filler}");
+        let ms = p.extract(&text, 0.5);
+        for m in &ms {
+            assert_eq!(&text[m.start_byte..m.end_byte], m.text);
+            for c in &m.components {
+                assert_eq!(&text[c.start_byte..c.end_byte], c.value);
+            }
+        }
+        let addr: Vec<_> = ms.iter().filter(|m| m.kind == "address").collect();
+        assert_eq!(addr.len(), 1, "{ms:?}");
+        assert!(addr[0].components.iter().any(|c| c.label == "postcode" && c.value == "02110"));
+        assert!(ms.iter().any(|m| m.kind == "phone" && m.text == "(617) 555-0134"));
     }
 
     #[test]

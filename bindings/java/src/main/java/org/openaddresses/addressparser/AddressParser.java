@@ -40,6 +40,10 @@ public final class AddressParser implements AutoCloseable {
         void ap_parser_free(Pointer p);
         Pointer ap_parse(Pointer p, Pointer text, long len);
         float ap_address_score(Pointer p, Pointer text, long len);
+        Pointer ap_extract(Pointer p, Pointer text, long len, float minScore);
+        long ap_matches_len(Pointer m);
+        ApMatch.ByValue ap_matches_get(Pointer m, long i);
+        void ap_matches_free(Pointer m);
         long ap_result_len(Pointer r);
         ApComponent.ByValue ap_result_get(Pointer r, long i);
         void ap_result_free(Pointer r);
@@ -52,6 +56,16 @@ public final class AddressParser implements AutoCloseable {
         public long start, end, start_byte, end_byte;  // size_t (64-bit platforms)
 
         public static class ByValue extends ApComponent implements Structure.ByValue {}
+    }
+
+    @Structure.FieldOrder({"kind", "text", "start", "end", "start_byte", "end_byte", "score", "components"})
+    public static class ApMatch extends Structure {
+        public Pointer kind, text;
+        public long start, end, start_byte, end_byte;  // size_t (64-bit platforms)
+        public float score;
+        public Pointer components;
+
+        public static class ByValue extends ApMatch implements Structure.ByValue {}
     }
 
     private Pointer handle;
@@ -130,6 +144,49 @@ public final class AddressParser implements AutoCloseable {
         buf.write(0, utf8, 0, utf8.length);
         float s = Lib.INSTANCE.ap_address_score(h, buf, utf8.length);
         return s < 0 ? null : s;
+    }
+
+    /**
+     * Addresses and phone numbers found anywhere in a long text (a web page, an email), in
+     * order. Address matches scoring below {@code minScore} are dropped (0.5 is a good default).
+     */
+    public List<Match> extract(String text, float minScore) {
+        Pointer h;
+        synchronized (this) {
+            if (handle == null) throw new IllegalStateException("AddressParser is closed");
+            h = handle;
+        }
+        byte[] utf8 = text.getBytes(StandardCharsets.UTF_8);
+        Memory buf = new Memory(Math.max(1, utf8.length));
+        buf.write(0, utf8, 0, utf8.length);
+        Pointer ms = Lib.INSTANCE.ap_extract(h, buf, utf8.length, minScore);
+        try {
+            int n = (int) Lib.INSTANCE.ap_matches_len(ms);
+            if (n == 0) return Collections.emptyList();
+            // code point index -> UTF-16 index
+            int[] cp = new int[text.codePointCount(0, text.length()) + 1];
+            for (int i = 0, k = 0; i < text.length(); k++) {
+                cp[k] = i;
+                i += Character.charCount(text.codePointAt(i));
+            }
+            cp[cp.length - 1] = text.length();
+            List<Match> out = new ArrayList<>(n);
+            for (int i = 0; i < n; i++) {
+                ApMatch m = Lib.INSTANCE.ap_matches_get(ms, i);
+                int k = (int) Lib.INSTANCE.ap_result_len(m.components);
+                List<Component> comps = new ArrayList<>(k);
+                for (int j = 0; j < k; j++) {
+                    ApComponent c = Lib.INSTANCE.ap_result_get(m.components, j);
+                    comps.add(new Component(c.label.getString(0, "UTF-8"), c.value.getString(0, "UTF-8"),
+                        cp[(int) c.start], cp[(int) c.end]));
+                }
+                out.add(new Match(m.kind.getString(0, "UTF-8"), m.text.getString(0, "UTF-8"),
+                    cp[(int) m.start], cp[(int) m.end], m.score < 0 ? null : m.score, comps));
+            }
+            return out;
+        } finally {
+            Lib.INSTANCE.ap_matches_free(ms);
+        }
     }
 
     /** label to value, in input order; a repeated label's values are joined with a space. */

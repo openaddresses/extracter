@@ -44,6 +44,10 @@ jobs:
           cc -Wall -o lp bindings/c/libpostal_example.c -Ibindings/c -L$R -laddressparser -Wl,-rpath,$R
           ADDRESSPARSER_MODEL=$PWD/model.bin ./lp "10 Downing Street, London SW1A 2AA" | tee lp.out
           grep -q "road: downing street" lp.out
+          printf 'Welcome! Large pizza $14.99.\nJoe'"'"'s Pizza\n221 Main St\nBoston, MA 02110\nPhone: (617) 555-0134\nOpen daily.\n' > page.txt
+          cc -Wall -o ex bindings/c/extract_example.c -Ibindings/c -L$R -laddressparser -Wl,-rpath,$R
+          ./ex model.bin page.txt | tee ex.out
+          grep -q "postcode: 02110" ex.out && grep -q "phone: (617) 555-0134" ex.out
           c++ -std=c++17 -Wall -o cppex bindings/cpp/example.cpp -Ibindings/cpp -L$R -laddressparser -Wl,-rpath,$R
           ./cppex model.bin "Flat 3, 221B Baker St, London NW1 6XE"
       - uses: actions/setup-go@v5
@@ -75,6 +79,7 @@ jobs:
           LIB=-Djna.library.path=$GITHUB_WORKSPACE/rust/target/release
           java $LIB -cp "$CP" org.openaddresses.addressparser.Example $GITHUB_WORKSPACE/model.bin "10 Downing Street, London SW1A 2AA"
           ADDRESSPARSER_MODEL=$GITHUB_WORKSPACE/model.bin java $LIB -cp "$CP" org.openaddresses.addressparser.PostalExample "Flat 3, 221B Baker St., London NW1 6XE"
+          java $LIB -cp "$CP" org.openaddresses.addressparser.ExtractExample $GITHUB_WORKSPACE/model.bin $GITHUB_WORKSPACE/page.txt | grep -q "postcode=02110"
       - name: Package
         shell: bash
         run: |
@@ -165,6 +170,10 @@ jobs:
               c = p.parse("Joe's Pizza, 221 Main St, Boston MA 02110, (617) 555-0134")
               assert ("phone", "(617) 555-0134") in c, c
               assert all(lab != "phone" for _, lab in parse_address("221 Main St, Boston MA, (617) 555-0134"))
+              page = ("We love hearing from our customers. " * 20) + "Joe's Pizza\n221 Main St\nBoston, MA 02110\nPhone: (617) 555-0134"
+              ms = p.extract(page)
+              assert [m["kind"] for m in ms] == ["address", "phone"], ms
+              assert all(page[m["start"]:m["end"]] == m["text"] for m in ms)
           print(d, r)
           PY
       - uses: actions/upload-artifact@v4

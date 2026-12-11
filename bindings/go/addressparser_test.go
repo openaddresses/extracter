@@ -2,6 +2,7 @@ package addressparser
 
 import (
 	"os"
+	"strings"
 	"sync"
 	"testing"
 )
@@ -83,5 +84,24 @@ func TestAddressScore(t *testing.T) {
 	}
 	if n, _ := p.AddressScore("hello, how are you doing today?"); s < 0.5 || n > 0.5 {
 		t.Errorf("address %.3f, not an address %.3f", s, n)
+	}
+}
+
+func TestExtract(t *testing.T) {
+	p := open(t)
+	defer p.Close()
+	page := strings.Repeat("Welcome! Large pizza $14.99. Visit us:\nJoe's Pizza\n221 Main St\nBoston, MA 02110\nPhone: (617) 555-0134\nOpen daily 11am-10pm. ", 3)
+	ms := p.Extract(page, 0.5)
+	addrs := 0
+	for _, m := range ms {
+		if page[m.StartByte:m.EndByte] != m.Text {
+			t.Errorf("offsets: %q vs %q", page[m.StartByte:m.EndByte], m.Text)
+		}
+		if m.Kind == "address" {
+			addrs++
+		}
+	}
+	if addrs != 3 {
+		t.Errorf("found %d addresses: %+v", addrs, ms)
 	}
 }

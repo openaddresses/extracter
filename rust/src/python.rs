@@ -75,6 +75,41 @@ impl PyParser {
             .collect()
     }
 
+    /// Addresses and phone numbers found anywhere in a long text, in order. Each is a dict:
+    /// kind ("address" or "phone"), text, start, end (str indices), score (address score,
+    /// None for phones) and components (dicts with label, value, start, end into the text).
+    /// Address matches scoring below min_score are dropped.
+    #[pyo3(signature = (text, min_score=0.5))]
+    fn extract<'py>(&self, py: Python<'py>, text: &str, min_score: f32) -> PyResult<Vec<Bound<'py, pyo3::types::PyDict>>> {
+        let inner = &self.inner;
+        let matches = py.detach(|| inner.extract(text, min_score));
+        matches
+            .into_iter()
+            .map(|m| {
+                let d = pyo3::types::PyDict::new(py);
+                d.set_item("kind", m.kind)?;
+                d.set_item("text", m.text)?;
+                d.set_item("start", m.start)?;
+                d.set_item("end", m.end)?;
+                d.set_item("score", m.score)?;
+                let comps: PyResult<Vec<_>> = m
+                    .components
+                    .into_iter()
+                    .map(|c| {
+                        let cd = pyo3::types::PyDict::new(py);
+                        cd.set_item("label", c.label)?;
+                        cd.set_item("value", c.value)?;
+                        cd.set_item("start", c.start)?;
+                        cd.set_item("end", c.end)?;
+                        Ok(cd)
+                    })
+                    .collect();
+                d.set_item("components", comps?)?;
+                Ok(d)
+            })
+            .collect()
+    }
+
     /// Like parse() but returns (label, start, end) str offsets into the input.
     fn parse_spans(&self, text: &str) -> Vec<(&'static str, usize, usize)> {
         let mut s = self.scratch.borrow_mut();
