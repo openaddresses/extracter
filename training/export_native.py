@@ -5,7 +5,10 @@ tensor data. Each tensor's header entry gives dtype, shape and byte offset
 (relative to the start of tensor data). The embedding table is stored as int8
 with one f32 scale per row; everything else is f32, little-endian.
 
-Usage: uv run python training/export_native.py checkpoints/tok-v1 [--out model.bin]
+With --finder, the stage-1 finder (training/train_finder.py) is stored alongside as finder.*
+tensors and a "finder" config entry.
+
+Usage: uv run python training/export_native.py checkpoints/tok-v1 [--finder checkpoints/finder-v1] [--out model.bin]
 """
 
 import argparse
@@ -36,6 +39,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("checkpoint_dir")
     ap.add_argument("--out")
+    ap.add_argument("--finder", help="finder checkpoint dir to include")
     args = ap.parse_args()
     ckpt = torch.load(os.path.join(args.checkpoint_dir, "model.pt"), map_location="cpu")
     if ckpt.get("kind") != "token":
@@ -61,11 +65,27 @@ def main():
     if "score_head.weight" in sd:  # [1, 2*conv] -> [2*conv]
         tensors["score.w"], tensors["score.b"] = sd["score_head.weight"].reshape(-1), sd["score_head.bias"].reshape(1)
 
+    finder_cfg = None
+    if args.finder:
+        fk = torch.load(os.path.join(args.finder, "finder.pt"), map_location="cpu")
+        fsd = {k: v.numpy().astype(np.float32) for k, v in fk["state_dict"].items()}
+        fc = fk["config"]
+        if fc["dim"] != cfg["dim"]:
+            sys.exit("finder was trained on a different embedding size")
+        tensors["finder.proj.w"], tensors["finder.proj.b"] = np.ascontiguousarray(fsd["proj.weight"].T), fsd["proj.bias"]
+        for i in range(len(fc["dilations"])):
+            tensors[f"finder.conv{i}.w"] = np.ascontiguousarray(fsd[f"convs.{i}.weight"].transpose(2, 1, 0))
+            tensors[f"finder.conv{i}.b"] = fsd[f"convs.{i}.bias"]
+            tensors[f"finder.norm{i}.w"], tensors[f"finder.norm{i}.b"] = fsd[f"norms.{i}.weight"], fsd[f"norms.{i}.bias"]
+        tensors["finder.out.w"], tensors["finder.out.b"] = np.ascontiguousarray(fsd["out.weight"].T), fsd["out.bias"]
+        finder_cfg = {"conv": fc["conv"], "dilations": fc["dilations"]}
+
     header = {
         "config": {
             "table_size": cfg["table_size"], "dim": cfg["dim"], "conv": cfg["conv"], "layers": cfg["layers"],
             "dilations": [(1, 2, 4, 8)[i % 4] for i in range(cfg["layers"])],
             "max_ngrams": MAX_NGRAMS, "max_token_chars": MAX_TOKEN_CHARS, "labels": list(LABELS[: (len(sd["out.bias"]) - 1) // 2]),
+            **({"finder": finder_cfg} if finder_cfg else {}),
         },
         "tensors": {},
     }

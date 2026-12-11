@@ -67,7 +67,8 @@ Exact-match rate (every component right), native runtime:
     addresses than in ordinary text.
 
   It parses best of all, at the cost of slightly weaker rejection of tricky non-addresses
-  than tok-v5 and tok-v7. **tok-v8 is the model served at the download link.**
+  than tok-v5 and tok-v7. **tok-v8 is the model served at the download link**, together with the
+  finder-v2 finder that `extract()` uses (see [Extracting from long text](#extracting-from-long-text)).
 
 ## How it works
 
@@ -146,11 +147,30 @@ Each match has `kind` (`address` or `phone`), its `text`, `start`/`end` offsets 
 input, an address `score` (None for phone numbers), and its parsed `components` with offsets
 into the whole input.
 
-The tagger runs over the whole text in overlapping windows of 48 tokens, the length it was
-trained on, and keeps each window's centre predictions. Address components close together
-become one match, which is re-parsed on its own for its components and score. A match needs a
-house number, a postcode, or three kinds of component, so stray capitalised words aren't
-reported as one-word "cities". This takes about 30 ms per 1,000 words natively; a faster first-stage finder is in progress.
+How it works: a small **finder** (16 channels, 4 dilated conv layers over the parser's own
+token embeddings, about 7,000 extra parameters) reads the whole text and marks the tokens that
+may be part of an address or a phone number. The full tagger then runs only over those regions,
+plus 4 tokens of context either side, in overlapping windows of 48 tokens (the length it was
+trained on). Address components close together become one match, which is re-parsed on its own
+for its components and score. A match needs two kinds of component including a house number or
+postcode, or three kinds, so a stray capitalised word or a lone number isn't reported as an
+address.
+
+The finder was trained on generated web-page-like text (prose in 36 languages, menus, prices,
+opening hours, links, near-miss numbers, with addresses and phone numbers in blocks, in
+sentences and on their own, `training/pages.py`). On a 20,000-word document that is mostly
+prose, extraction takes 32 ms instead of 419 ms when the tagger reads everything, and it finds
+the same addresses:
+
+| | Full pass | With finder |
+|---|---|---|
+| Time, 20,000 words of mostly prose | 419 ms | 32 ms |
+| Hand-written pages (`tests/pages.jsonl`): address recall / precision | 1.000 / 0.800 | 1.000 / 0.800 |
+| Hand-written pages: phone recall / precision | 0.933 / 0.875 | 1.000 / 1.000 |
+| 500 generated test pages: address recall / precision | 0.832 / 0.934 | 0.848 / 0.942 |
+| 500 generated test pages: phone recall / precision | 0.916 / 0.922 | 0.925 / 0.925 |
+
+In Python, `extract(text, finder=False)` runs the tagger over the whole text instead.
 
 Coming from libpostal? Each library also offers libpostal's parser interface (`parse_address`
 with lowercased values and libpostal's label names), so switching is an import or link change:
@@ -181,6 +201,9 @@ uv run python training/train_tok.py --run tok-v8 --init checkpoints/tok-v4/model
   --lr 1e-3 --warmup 300 --hard-frac 0.03 --hard-embed-frac 0.025
 uv run python training/export_native.py checkpoints/tok-v8
 uv run python training/check_parity.py checkpoints/tok-v8
+# the stage-1 finder for extract(), stored in the same model file
+uv run python training/train_finder.py --parser checkpoints/tok-v8 --run finder-v2 --conv 16 --dilations 1,2,4,8
+uv run python training/export_native.py checkpoints/tok-v8 --finder checkpoints/finder-v2 --out checkpoints/finder-v2/model.bin
 ```
 
 ## Evaluating
@@ -189,6 +212,7 @@ uv run python training/check_parity.py checkpoints/tok-v8
 uv run --group bench python training/evaluate.py checkpoints/tok-v8 --engine native
 uv run --group bench python training/evaluate.py --engine libpostal   # needs `brew install libpostal`
 uv run python training/eval_score.py checkpoints/tok-v8/model.bin --data data/dataset-v6
+uv run python training/eval_extract.py checkpoints/finder-v2/model.bin --synthetic 500 --bench 20000   # extract()
 ```
 
 Three test sets:

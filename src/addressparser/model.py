@@ -124,3 +124,27 @@ class TokenTagger(nn.Module):
         mean = (x * mf).sum(1) / mf.sum(1).clamp(min=1)
         mx = x.masked_fill(~mask.unsqueeze(-1), -1e4).max(1).values
         return logits, self.score_head(torch.cat([mean, mx], -1)).squeeze(-1)
+
+
+class Finder(nn.Module):
+    """Stage-1 finder: a small dilated conv stack over a (frozen) TokenTagger's embedded
+    tokens that labels each token none / address / phone, so long texts only need the
+    full tagger where something was found."""
+
+    def __init__(self, dim=64, conv=32, dilations=(1, 2, 4), dropout=0.1):
+        super().__init__()
+        self.config = dict(dim=dim, conv=conv, dilations=list(dilations), dropout=dropout)
+        self.proj = nn.Linear(dim, conv)
+        self.convs = nn.ModuleList([nn.Conv1d(conv, conv, 3, dilation=d, padding=d) for d in dilations])
+        self.norms = nn.ModuleList([nn.LayerNorm(conv) for _ in dilations])
+        self.drop = nn.Dropout(dropout)
+        self.out = nn.Linear(conv, 3)
+
+    def forward(self, e, mask):
+        """e: [B, T, dim] embedded tokens (after the tagger's norm0 + ReLU)."""
+        m = mask.unsqueeze(-1).to(e.dtype)
+        x = self.proj(e) * m
+        for conv, norm in zip(self.convs, self.norms):
+            y = torch.relu(conv(x.transpose(1, 2))).transpose(1, 2)
+            x = norm(x + self.drop(y)) * m
+        return self.out(x)

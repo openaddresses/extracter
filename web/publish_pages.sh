@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Publish the playground to GitHub Pages: build web/dist/index.html and force-push it
 # as the contents of the gh-pages branch (so the model and build outputs stay out of main).
-# Usage: web/publish_pages.sh [checkpoints/tok-v8/model.bin]
+# Usage: web/publish_pages.sh [checkpoints/finder-v2/model.bin]
 set -euo pipefail
 cd "$(dirname "$0")/.."
 web/build.sh "$@"

@@ -30,6 +30,18 @@ struct Layer {
     ln_b: Vec<f32>,
 }
 
+/// Stage-1 finder: a small conv stack over the parser's embeddings that marks tokens
+/// likely to be part of an address or phone number, so long texts only need the full
+/// tagger where something was found.
+struct Finder {
+    conv: usize,
+    proj_w: Vec<f32>, // [dim][conv]
+    proj_b: Vec<f32>,
+    layers: Vec<Layer>,
+    out_w: Vec<f32>, // [conv][3]: none, address, phone
+    out_b: Vec<f32>,
+}
+
 pub struct Model {
     pub(crate) cfg: Config,
     emb_q: Vec<i8>, // [table+1][dim]
@@ -45,6 +57,7 @@ pub struct Model {
     /// optional "contains an address" head over [mean; max] of the final token states
     score_w: Option<Vec<f32>>, // [2 * conv]
     score_b: f32,
+    finder: Option<Finder>,
 }
 
 #[derive(Default)]
@@ -129,7 +142,35 @@ impl Model {
         } else {
             (None, 0.0)
         };
+        let finder = match &cfg.finder {
+            None => None,
+            Some(fc) => {
+                let fcv = fc.conv;
+                expect("finder.proj.w", &[dim, fcv])?;
+                let mut layers = Vec::new();
+                for (i, &d) in fc.dilations.iter().enumerate() {
+                    expect(&format!("finder.conv{i}.w"), &[3, fcv, fcv])?;
+                    layers.push(Layer {
+                        dilation: d,
+                        w: f32s(&format!("finder.conv{i}.w"))?,
+                        b: f32s(&format!("finder.conv{i}.b"))?,
+                        ln_w: f32s(&format!("finder.norm{i}.w"))?,
+                        ln_b: f32s(&format!("finder.norm{i}.b"))?,
+                    });
+                }
+                expect("finder.out.w", &[fcv, 3])?;
+                Some(Finder {
+                    conv: fcv,
+                    proj_w: f32s("finder.proj.w")?,
+                    proj_b: f32s("finder.proj.b")?,
+                    layers,
+                    out_w: f32s("finder.out.w")?,
+                    out_b: f32s("finder.out.b")?,
+                })
+            }
+        };
         Ok(Model {
+            finder,
             score_w,
             score_b,
             emb_q,
@@ -146,17 +187,14 @@ impl Model {
         })
     }
 
-    /// feats/offsets as produced by `token_features`; writes one tag id per token.
-    pub fn forward(&self, feats: &[u32], offsets: &[usize], w: &mut Work, tags: &mut Vec<usize>) {
+    /// Summed, dequantized feature embeddings per token, then LayerNorm + ReLU: [n][dim].
+    fn embed(&self, feats: &[u32], offsets: &[usize], e: &mut Vec<f32>) {
         let n = offsets.len() - 1;
         let dim = self.cfg.dim;
-        let c = self.cfg.conv;
-
-        // embeddings: sum of dequantized rows, then LayerNorm + ReLU
-        w.e.clear();
-        w.e.resize(n * dim, 0.0);
+        e.clear();
+        e.resize(n * dim, 0.0);
         for t in 0..n {
-            let acc = &mut w.e[t * dim..(t + 1) * dim];
+            let acc = &mut e[t * dim..(t + 1) * dim];
             for &f in &feats[offsets[t]..offsets[t + 1]] {
                 let f = f as usize;
                 let s = self.emb_scale[f];
@@ -170,41 +208,14 @@ impl Model {
                 *a = a.max(0.0);
             }
         }
+    }
 
-        // projection dim -> conv
-        w.x.clear();
-        w.x.resize(n * c, 0.0);
-        for t in 0..n {
-            let x = &mut w.x[t * c..(t + 1) * c];
-            x.copy_from_slice(&self.proj_b);
-            matvec_acc(&w.e[t * dim..(t + 1) * dim], &self.proj_w, x);
-        }
-
-        // dilated residual convs
-        w.y.resize(n * c, 0.0);
-        for layer in &self.layers {
-            let d = layer.dilation;
-            for t in 0..n {
-                let y = &mut w.y[t * c..(t + 1) * c];
-                y.copy_from_slice(&layer.b);
-                for k in 0..3usize {
-                    let src = t as isize + (k as isize - 1) * d as isize;
-                    if src < 0 || src >= n as isize {
-                        continue;
-                    }
-                    let src = src as usize;
-                    matvec_acc(&w.x[src * c..(src + 1) * c], &layer.w[k * c * c..(k + 1) * c * c], y);
-                }
-            }
-            for t in 0..n {
-                let x = &mut w.x[t * c..(t + 1) * c];
-                let y = &w.y[t * c..(t + 1) * c];
-                for (xi, &yi) in x.iter_mut().zip(y) {
-                    *xi += yi.max(0.0);
-                }
-                layer_norm(x, &layer.ln_w, &layer.ln_b);
-            }
-        }
+    /// feats/offsets as produced by `token_features`; writes one tag id per token.
+    pub fn forward(&self, feats: &[u32], offsets: &[usize], w: &mut Work, tags: &mut Vec<usize>) {
+        let n = offsets.len() - 1;
+        let c = self.cfg.conv;
+        self.embed(feats, offsets, &mut w.e);
+        conv_stack(&w.e, self.cfg.dim, &self.proj_w, &self.proj_b, &self.layers, c, n, &mut w.x, &mut w.y);
 
         // output layer + argmax
         tags.clear();
@@ -241,6 +252,67 @@ impl Model {
 
     pub fn has_score(&self) -> bool {
         self.score_w.is_some()
+    }
+
+    pub fn has_finder(&self) -> bool {
+        self.finder.is_some()
+    }
+
+    /// Stage-1 finder over a whole text: for each token, the probability that it is part
+    /// of an address or a phone number. Empty if the model has no finder.
+    pub fn find(&self, feats: &[u32], offsets: &[usize], w: &mut Work, probs: &mut Vec<f32>) {
+        probs.clear();
+        let Some(f) = &self.finder else { return };
+        let n = offsets.len() - 1;
+        self.embed(feats, offsets, &mut w.e);
+        conv_stack(&w.e, self.cfg.dim, &f.proj_w, &f.proj_b, &f.layers, f.conv, n, &mut w.x, &mut w.y);
+        let mut lo = [0f32; 3];
+        for t in 0..n {
+            lo.copy_from_slice(&f.out_b);
+            matvec_acc(&w.x[t * f.conv..(t + 1) * f.conv], &f.out_w, &mut lo);
+            let m = lo[0].max(lo[1]).max(lo[2]);
+            let (a, b, c) = ((lo[0] - m).exp(), (lo[1] - m).exp(), (lo[2] - m).exp());
+            probs.push((b + c) / (a + b + c));
+        }
+    }
+}
+
+/// Projection dim -> c, then dilated residual convs (each: x = LN(x + relu(conv(x)))).
+/// Leaves the final token states in x: [n][c].
+#[allow(clippy::too_many_arguments)]
+fn conv_stack(e: &[f32], dim: usize, proj_w: &[f32], proj_b: &[f32], layers: &[Layer], c: usize, n: usize,
+              x: &mut Vec<f32>, y: &mut Vec<f32>) {
+    x.clear();
+    x.resize(n * c, 0.0);
+    for t in 0..n {
+        let xt = &mut x[t * c..(t + 1) * c];
+        xt.copy_from_slice(proj_b);
+        matvec_acc(&e[t * dim..(t + 1) * dim], proj_w, xt);
+    }
+    y.clear();
+    y.resize(n * c, 0.0);
+    for layer in layers {
+        let d = layer.dilation;
+        for t in 0..n {
+            let yt = &mut y[t * c..(t + 1) * c];
+            yt.copy_from_slice(&layer.b);
+            for k in 0..3usize {
+                let src = t as isize + (k as isize - 1) * d as isize;
+                if src < 0 || src >= n as isize {
+                    continue;
+                }
+                let src = src as usize;
+                matvec_acc(&x[src * c..(src + 1) * c], &layer.w[k * c * c..(k + 1) * c * c], yt);
+            }
+        }
+        for t in 0..n {
+            let xt = &mut x[t * c..(t + 1) * c];
+            let yt = &y[t * c..(t + 1) * c];
+            for (xi, &yi) in xt.iter_mut().zip(yt) {
+                *xi += yi.max(0.0);
+            }
+            layer_norm(xt, &layer.ln_w, &layer.ln_b);
+        }
     }
 }
 

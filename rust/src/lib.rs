@@ -390,6 +390,15 @@ pub(crate) struct Config {
     pub max_ngrams: usize,
     pub max_token_chars: usize,
     pub labels: Vec<String>,
+    /// optional stage-1 finder over the same embeddings (see Model::find)
+    #[serde(default)]
+    pub finder: Option<FinderConfig>,
+}
+
+#[derive(Deserialize)]
+pub(crate) struct FinderConfig {
+    pub conv: usize,
+    pub dilations: Vec<usize>,
 }
 
 /// One parsed component: its label and the slice of the input it covers.
@@ -568,7 +577,7 @@ mod tests {
     #[test]
     fn offsets_point_into_the_original_text() {
         let path = std::env::var("ADDRESSPARSER_MODEL")
-            .unwrap_or_else(|_| concat!(env!("CARGO_MANIFEST_DIR"), "/../checkpoints/tok-v8/model.bin").into());
+            .unwrap_or_else(|_| concat!(env!("CARGO_MANIFEST_DIR"), "/../checkpoints/finder-v2/model.bin").into());
         let Ok(p) = Parser::from_file(&path) else { return };  // no model available
         for text in ["10 Downing Street\nLondon SW1A 2AA", "Straße 5\r\n\r\n10115 Berlin", "東京都千代田区千代田1-1"] {
             for c in p.parse(text) {
@@ -582,7 +591,7 @@ mod tests {
     #[test]
     fn extract_finds_addresses_past_the_parse_limit() {
         let path = std::env::var("ADDRESSPARSER_MODEL")
-            .unwrap_or_else(|_| concat!(env!("CARGO_MANIFEST_DIR"), "/../checkpoints/tok-v8/model.bin").into());
+            .unwrap_or_else(|_| concat!(env!("CARGO_MANIFEST_DIR"), "/../checkpoints/finder-v2/model.bin").into());
         let Ok(p) = Parser::from_file(&path) else { return };
         if !p.labels().contains(&"phone") {
             return;
@@ -605,9 +614,33 @@ mod tests {
     }
 
     #[test]
+    fn finder_keeps_what_the_full_pass_finds() {
+        let path = std::env::var("ADDRESSPARSER_MODEL")
+            .unwrap_or_else(|_| concat!(env!("CARGO_MANIFEST_DIR"), "/../checkpoints/finder-v2/model.bin").into());
+        let Ok(p) = Parser::from_file(&path) else { return };
+        if !p.has_finder() {
+            return;
+        }
+        let filler = "We love hearing from our customers and we are open every day of the week. ".repeat(30);
+        let text = format!(
+            "{filler}\nJoe's Pizza Downtown\n221 Main St\nBoston, MA 02110\nPhone: (617) 555-0134\n{filler}\n\
+             Joe's Pizza Cambridge\n1450 Massachusetts Ave, Cambridge MA 02138\nTel 617-555-0199\n{filler}"
+        );
+        let key = |ms: Vec<extract::Match>| -> Vec<(&'static str, String)> { ms.into_iter().map(|m| (m.kind, m.text)).collect() };
+        let fast = key(p.extract(&text, 0.5));
+        let full = key(p.extract_with(&text, 0.5, None));
+        assert_eq!(fast.len(), 4, "{fast:?}");
+        assert_eq!(fast, full);
+        // the finder marks only a small part of mostly-prose text
+        let probs = p.finder_probs(&text);
+        let flagged = probs.iter().filter(|x| x.2 >= extract::FIND_THRESHOLD).count();
+        assert!(flagged * 5 < probs.len(), "{flagged} of {}", probs.len());
+    }
+
+    #[test]
     fn address_score_separates_addresses_from_other_text() {
         let path = std::env::var("ADDRESSPARSER_MODEL")
-            .unwrap_or_else(|_| concat!(env!("CARGO_MANIFEST_DIR"), "/../checkpoints/tok-v8/model.bin").into());
+            .unwrap_or_else(|_| concat!(env!("CARGO_MANIFEST_DIR"), "/../checkpoints/finder-v2/model.bin").into());
         let Ok(p) = Parser::from_file(&path) else { return };
         if !p.has_score() {
             assert_eq!(p.address_score("x"), None);

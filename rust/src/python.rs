@@ -79,10 +79,15 @@ impl PyParser {
     /// kind ("address" or "phone"), text, start, end (str indices), score (address score,
     /// None for phones) and components (dicts with label, value, start, end into the text).
     /// Address matches scoring below min_score are dropped.
-    #[pyo3(signature = (text, min_score=0.5))]
-    fn extract<'py>(&self, py: Python<'py>, text: &str, min_score: f32) -> PyResult<Vec<Bound<'py, pyo3::types::PyDict>>> {
+    /// Addresses and phone numbers anywhere in a long text. finder=False runs the full tagger
+    /// over the whole text; finder_threshold overrides the finder's default threshold.
+    #[pyo3(signature = (text, min_score=0.5, finder=true, finder_threshold=None, finder_context=None))]
+    fn extract<'py>(&self, py: Python<'py>, text: &str, min_score: f32, finder: bool, finder_threshold: Option<f32>,
+                    finder_context: Option<usize>) -> PyResult<Vec<Bound<'py, pyo3::types::PyDict>>> {
         let inner = &self.inner;
-        let matches = py.detach(|| inner.extract(text, min_score));
+        let th = finder.then(|| (finder_threshold.unwrap_or(crate::extract::FIND_THRESHOLD),
+                                 finder_context.unwrap_or(crate::extract::CONTEXT)));
+        let matches = py.detach(|| inner.extract_with(text, min_score, th));
         matches
             .into_iter()
             .map(|m| {
@@ -119,6 +124,22 @@ impl PyParser {
     /// Hashed feature ids per token (for parity checks against the Python reference).
     fn features(&self, text: &str) -> Vec<Vec<u32>> {
         self.inner.debug_features(text)
+    }
+
+    /// (start, end, feature ids) per token of a long text, as extract() tokenizes it.
+    fn long_text_features(&self, py: Python<'_>, text: &str) -> Vec<(usize, usize, Vec<u32>)> {
+        let inner = &self.inner;
+        py.detach(|| inner.long_text_features(text))
+    }
+
+    /// (start, end, probability) per token from the stage-1 finder; empty without one.
+    fn finder_probs(&self, text: &str) -> Vec<(usize, usize, f32)> {
+        self.inner.finder_probs(text)
+    }
+
+    #[getter]
+    fn has_finder(&self) -> bool {
+        self.inner.has_finder()
     }
 
     fn logits(&self, text: &str) -> Vec<f32> {

@@ -7,13 +7,21 @@
 //! token's tag depends on ~15 tokens either side). Address components that sit close together
 //! become one address match, which is re-parsed on its own to get clean components and an
 //! address score; each phone span becomes a phone match.
+//!
+//! When the model file has a stage-1 finder, a cheap pass over the whole text first marks the
+//! tokens that may belong to an address or phone number, and the tagger only runs over those
+//! regions (plus `CONTEXT` tokens either side).
 
-use crate::{char_tags, decode, token_features, tokenize, Component, FeatureConfig, Parser, Scratch};
+use crate::{char_tags, decode, token_features, tokenize, Component, Parser, Scratch};
 
 /// Tokens per tagger window (the training length) and tokens of context discarded at each
 /// window edge.
 pub const WINDOW: usize = 48;
 pub const MARGIN: usize = 12;
+/// Finder probability at or above which a token is looked at by the tagger, and tokens of
+/// context added either side of each such run.
+pub const FIND_THRESHOLD: f32 = 0.2;
+pub const CONTEXT: usize = 4;
 /// Address components further apart than this (in characters of separators) start a new match.
 const MAX_GAP: usize = 6;
 
@@ -65,58 +73,116 @@ pub(crate) fn normalize(text: &str, chars: &mut Vec<char>, orig: &mut Vec<(usize
 }
 
 /// In running text a lone capitalised word ("Catering") parses as a plausible city or
-/// street. An extracted address needs a house number or postcode, or three different
-/// kinds of component (street + city + region, say).
+/// street, and a lone number as a house number. An extracted address needs two different
+/// kinds of component including a house number or postcode, or three different kinds
+/// (street + city + region, say).
 fn substantial(comps: &[Component]) -> bool {
-    let labels: Vec<&str> = comps.iter().map(|c| c.label).filter(|&l| l != "phone").collect();
-    if labels.iter().any(|&l| l == "house_number" || l == "postcode") {
-        return true;
-    }
-    let mut distinct = labels.clone();
+    let mut distinct: Vec<&str> = comps.iter().map(|c| c.label).filter(|&l| l != "phone").collect();
     distinct.sort_unstable();
     distinct.dedup();
-    distinct.len() >= 3
+    let anchored = distinct.iter().any(|&l| l == "house_number" || l == "postcode");
+    distinct.len() >= 3 || (anchored && distinct.len() >= 2)
 }
 
 impl Parser {
-    /// Per-token tags for the whole of `s.chars`/`s.toks`, by overlapping windows.
-    fn tag_long(&self, s: &mut Scratch, all_tags: &mut Vec<usize>) {
-        let n = s.toks.len();
-        all_tags.clear();
-        all_tags.resize(n, 0);
-        let fc = FeatureConfig {
-            table_size: self.model.cfg.table_size,
-            max_ngrams: self.model.cfg.max_ngrams,
-            max_token_chars: self.model.cfg.max_token_chars,
-        };
+    /// Per-token tags for tokens `from..to` of `s.toks`, by overlapping windows; written into
+    /// `all_tags[from..to]`.
+    fn tag_range(&self, s: &mut Scratch, from: usize, to: usize, all_tags: &mut [usize]) {
+        let fc = self.feature_config();
         let stride = WINDOW - 2 * MARGIN;
-        let mut ws = 0;
+        let mut ws = from;
         loop {
-            let we = (ws + WINDOW).min(n);
-            let win = &s.toks[ws..we];
-            token_features(&s.chars, win, &fc, &mut s.folded, &mut s.feats, &mut s.offsets);
+            let we = (ws + WINDOW).min(to);
+            token_features(&s.chars, &s.toks[ws..we], &fc, &mut s.folded, &mut s.feats, &mut s.offsets);
             self.model.forward(&s.feats, &s.offsets, &mut s.work, &mut s.tok_tags);
-            let keep_from = if ws == 0 { 0 } else { MARGIN };
-            let keep_to = if we == n { we - ws } else { WINDOW - MARGIN };
+            let keep_from = if ws == from { 0 } else { MARGIN };
+            let keep_to = if we == to { we - ws } else { WINDOW - MARGIN };
             all_tags[ws + keep_from..ws + keep_to].copy_from_slice(&s.tok_tags[keep_from..keep_to]);
-            if we == n {
+            if we == to {
                 break;
             }
             ws += stride;
         }
     }
 
+    /// Token ranges the finder marks (probability >= threshold), widened by CONTEXT and merged.
+    fn find_regions(&self, s: &mut Scratch, threshold: f32, context: usize) -> Vec<(usize, usize)> {
+        let n = s.toks.len();
+        token_features(&s.chars, &s.toks, &self.feature_config(), &mut s.folded, &mut s.feats, &mut s.offsets);
+        let mut probs = Vec::new();
+        self.model.find(&s.feats, &s.offsets, &mut s.work, &mut probs);
+        let mut regions: Vec<(usize, usize)> = Vec::new();
+        for (t, &p) in probs.iter().enumerate() {
+            if p < threshold {
+                continue;
+            }
+            let (a, b) = (t.saturating_sub(context), (t + 1 + context).min(n));
+            match regions.last_mut() {
+                Some(last) if a <= last.1 => last.1 = last.1.max(b),
+                _ => regions.push((a, b)),
+            }
+        }
+        regions
+    }
+
+    /// Per-token finder probabilities for a long text, with each token's (start, end) code
+    /// point offsets into the input; for evaluating the finder.
+    pub fn finder_probs(&self, text: &str) -> Vec<(usize, usize, f32)> {
+        let mut s = Scratch::default();
+        normalize(text, &mut s.chars, &mut s.orig, usize::MAX);
+        tokenize(&s.chars, &mut s.toks);
+        if s.toks.is_empty() || !self.model.has_finder() {
+            return Vec::new();
+        }
+        token_features(&s.chars, &s.toks, &self.feature_config(), &mut s.folded, &mut s.feats, &mut s.offsets);
+        let mut probs = Vec::new();
+        self.model.find(&s.feats, &s.offsets, &mut s.work, &mut probs);
+        s.toks.iter().zip(probs).map(|(&(a, b), p)| (s.orig[a].0, s.orig[b - 1].0 + 1, p)).collect()
+    }
+
+    /// Tokens of a long text as `extract` sees them: (start, end) code point offsets into the
+    /// input and hashed feature ids, for training the finder.
+    pub fn long_text_features(&self, text: &str) -> Vec<(usize, usize, Vec<u32>)> {
+        let mut s = Scratch::default();
+        normalize(text, &mut s.chars, &mut s.orig, usize::MAX);
+        tokenize(&s.chars, &mut s.toks);
+        token_features(&s.chars, &s.toks, &self.feature_config(), &mut s.folded, &mut s.feats, &mut s.offsets);
+        s.toks
+            .iter()
+            .enumerate()
+            .map(|(k, &(a, b))| (s.orig[a].0, s.orig[b - 1].0 + 1, s.feats[s.offsets[k]..s.offsets[k + 1]].to_vec()))
+            .collect()
+    }
+
+    pub fn has_finder(&self) -> bool {
+        self.model.has_finder()
+    }
+
     /// Addresses and phone numbers found anywhere in `text`, in order. Address matches whose
     /// score is below `min_score` are dropped (pass 0.0 to keep all).
     pub fn extract(&self, text: &str, min_score: f32) -> Vec<Match> {
+        self.extract_with(text, min_score, Some((FIND_THRESHOLD, CONTEXT)))
+    }
+
+    /// `extract` with control over the finder: `Some((threshold, context tokens))` uses it (if
+    /// the model has one), `None` runs the tagger over the whole text.
+    pub fn extract_with(&self, text: &str, min_score: f32, finder: Option<(f32, usize)>) -> Vec<Match> {
         let mut s = Scratch::default();
         normalize(text, &mut s.chars, &mut s.orig, usize::MAX);
         tokenize(&s.chars, &mut s.toks);
         if s.toks.is_empty() {
             return Vec::new();
         }
-        let mut tags = Vec::new();
-        self.tag_long(&mut s, &mut tags);
+        let n = s.toks.len();
+        let mut tags = vec![0usize; n];
+        match finder {
+            Some((th, ctx)) if self.model.has_finder() => {
+                for (a, b) in self.find_regions(&mut s, th, ctx) {
+                    self.tag_range(&mut s, a, b, &mut tags);
+                }
+            }
+            _ => self.tag_range(&mut s, 0, n, &mut tags),
+        }
         char_tags(s.chars.len(), &s.toks, &tags, &mut s.char_tags);
         decode(&s.chars, &s.char_tags, self.unit_label, self.phone_label, &mut s.spans);
 
