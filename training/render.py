@@ -325,6 +325,82 @@ def make_unit(unit, cc, langs, cjk, rng):
     return unit
 
 
+# Italian province codes ("00186 Roma RM", "20121 Milano (MI)"); keys are casefolded
+IT_PROVINCES = {k.casefold(): v for k, v in {
+    "Agrigento": "AG", "Alessandria": "AL", "Ancona": "AN", "Aosta": "AO", "Arezzo": "AR", "Ascoli Piceno": "AP",
+    "Asti": "AT", "Avellino": "AV", "Bari": "BA", "Barletta-Andria-Trani": "BT", "Belluno": "BL", "Benevento": "BN",
+    "Bergamo": "BG", "Biella": "BI", "Bologna": "BO", "Bolzano": "BZ", "Bozen": "BZ", "South Tyrol": "BZ",
+    "Brescia": "BS", "Brindisi": "BR", "Cagliari": "CA", "Caltanissetta": "CL", "Campobasso": "CB", "Caserta": "CE",
+    "Catania": "CT", "Catanzaro": "CZ", "Chieti": "CH", "Como": "CO", "Cosenza": "CS", "Cremona": "CR",
+    "Crotone": "KR", "Cuneo": "CN", "Enna": "EN", "Fermo": "FM", "Ferrara": "FE", "Firenze": "FI", "Florence": "FI",
+    "Foggia": "FG", "Forlì-Cesena": "FC", "Forlì": "FC", "Frosinone": "FR", "Genova": "GE", "Genoa": "GE",
+    "Gorizia": "GO", "Grosseto": "GR", "Imperia": "IM", "Isernia": "IS", "L'Aquila": "AQ", "La Spezia": "SP",
+    "Latina": "LT", "Lecce": "LE", "Lecco": "LC", "Livorno": "LI", "Lodi": "LO", "Lucca": "LU", "Macerata": "MC",
+    "Mantova": "MN", "Massa-Carrara": "MS", "Massa": "MS", "Matera": "MT", "Messina": "ME", "Milano": "MI",
+    "Milan": "MI", "Modena": "MO", "Monza e Brianza": "MB", "Monza": "MB", "Napoli": "NA", "Naples": "NA",
+    "Novara": "NO", "Nuoro": "NU", "Oristano": "OR", "Padova": "PD", "Padua": "PD", "Palermo": "PA", "Parma": "PR",
+    "Pavia": "PV", "Perugia": "PG", "Pesaro e Urbino": "PU", "Pesaro": "PU", "Pescara": "PE", "Piacenza": "PC",
+    "Pisa": "PI", "Pistoia": "PT", "Pordenone": "PN", "Potenza": "PZ", "Prato": "PO", "Ragusa": "RG",
+    "Ravenna": "RA", "Reggio Calabria": "RC", "Reggio di Calabria": "RC", "Reggio Emilia": "RE",
+    "Reggio nell'Emilia": "RE", "Rieti": "RI", "Rimini": "RN", "Roma": "RM", "Rome": "RM", "Rovigo": "RO",
+    "Salerno": "SA", "Sassari": "SS", "Savona": "SV", "Siena": "SI", "Siracusa": "SR", "Sondrio": "SO",
+    "Sud Sardegna": "SU", "Taranto": "TA", "Teramo": "TE", "Terni": "TR", "Torino": "TO", "Turin": "TO",
+    "Trapani": "TP", "Trento": "TN", "Treviso": "TV", "Trieste": "TS", "Udine": "UD", "Varese": "VA",
+    "Venezia": "VE", "Venice": "VE", "Verbano-Cusio-Ossola": "VB", "Vercelli": "VC", "Verona": "VR",
+    "Vibo Valentia": "VV", "Vicenza": "VI", "Viterbo": "VT",
+}.items()}
+
+
+def it_province_code(comps):
+    for k in ("district", "region", "city"):
+        code = IT_PROVINCES.get(comps.get(k, "").casefold())
+        if code:
+            return code
+    return None
+
+
+# Unit styles the generic "<word> <n>" form never produces
+def special_unit(cc, rng):
+    floor = rng.randrange(1, 10)
+    if cc in ("ES", "PT"):
+        door = rng.choice(["A", "B", "C", "D", "E", "F", "1", "2", "3", "4", "Izda", "Izq.", "Dcha", "Dcha.", "Dch",
+                           "Esq", "Esq.", "Dto", "Dto.", "Frt", "Fte", "Ctro", "Int", "Ext"]
+                          if cc == "ES" else ["A", "B", "C", "D", "Esq", "Esq.", "Dto", "Dto.", "Frt", "Frente", "Trás"])
+        ordm = rng.choice(["º", "º", "°", "ª", ".º", "o"])
+        r = rng.random()
+        if r < 0.55:
+            return f"{floor}{ordm}{rng.choice([' ', '', ' ', '-'])}{door}"
+        if r < 0.7:
+            return f"{floor}{ordm}"
+        if r < 0.8:
+            return rng.choice(["Bajo", "Bajo", "Entlo.", "Entresuelo", "Ático", "R/C", "Cave", "Sótano"]) + \
+                rng.choice(["", " " + door])
+        if r < 0.9:
+            return f"{rng.choice(['Piso', 'Planta', 'Pl.'])} {floor}" + \
+                rng.choice(["", f"{rng.choice([', ', ' '])}{rng.choice(['Puerta', 'Pta.', 'Pta'])} {door}"])
+        return f"Esc. {rng.choice('ABCD12')}, {floor}{ordm} {door}"
+    if cc in ("FR", "BE", "LU", "MC"):
+        parts = []
+        if rng.random() < 0.6:
+            parts.append(rng.choice(["Bât.", "Bât", "Bâtiment", "Bat.", "BAT"]) + " " + rng.choice("ABCDEFG123"))
+        if rng.random() < 0.4:
+            parts.append(rng.choice(["Esc.", "Escalier", "Esc"]) + " " + rng.choice("ABCD1234"))
+        if rng.random() < 0.4 or not parts:
+            parts.append(rng.choice([f"{floor}e étage", f"{floor}ème étage", f"Étage {floor}", f"Apt {rng.randrange(1, 80)}",
+                                     f"Appt {rng.randrange(1, 80)}", f"Appartement {rng.randrange(1, 80)}", "RDC"]))
+        return rng.choice([" ", ", "]).join(parts)
+    if cc in ("IT", "SM"):
+        parts = []
+        if rng.random() < 0.5:
+            parts.append(rng.choice(["Scala", "scala", "Sc.", "sc."]) + " " + rng.choice("ABCDEF123"))
+        if rng.random() < 0.3:
+            parts.append(rng.choice(["Piano", "piano", "P."]) + " " + str(floor))
+        if rng.random() < 0.6 or not parts:
+            parts.append(rng.choice(["Int.", "int.", "Interno", "interno", "Int"]) + " " + str(rng.randrange(1, 40)))
+        return rng.choice([" ", ", "]).join(parts)
+    return None
+
+
 # prefixes written before the house number (kept inside the house_number span)
 NUMBER_PREFIXES = {
     "BG": (0.5, ["№", "№ ", "бр. ", "No "]), "RU": (0.3, ["д. ", "д.", "дом ", "№ "]), "UA": (0.3, ["буд. ", "б. ", "№ "]),
@@ -444,7 +520,8 @@ class Renderer:
         comps["region"] = format_region(recase_value(comps["region"], rng), cc, rng)
         comps["postcode"] = format_postcode(comps["postcode"], cc, rng)
         if comps["unit"] or (comps["street"] and rng.random() < (0.15 if cc == "US" else 0.07)):
-            comps["unit"] = make_unit(comps["unit"], cc, langs, cjk, rng)
+            special = special_unit(cc, rng) if not cjk and rng.random() < 0.5 else None
+            comps["unit"] = special or make_unit(comps["unit"], cc, langs, cjk, rng)
         if not cjk:
             comps["house_number"] = decorate_number(comps["house_number"], cc, rng)
         if cjk and comps["house_number"].isdigit() and cc in ("HK", "TW", "MO", "CN") and rng.random() < 0.5:
@@ -460,6 +537,12 @@ class Renderer:
         segments = self._layout(comps, cc, cjk, rng)
         if not segments:
             return None
+        if cc in ("IT", "SM") and rng.random() < 0.35 and not any(sg[1] == "region" for sg in segments):
+            code = it_province_code(comps)
+            ci = next((i for i, sg in enumerate(segments) if sg[1] == "city"), None)
+            if code and ci is not None:   # "00186 Roma RM", "Milano (MI)"
+                add = [[" ", None], [code, "region"]] if rng.random() < 0.6 else [[" (", None], [code, "region"], [")", None]]
+                segments[ci + 1:ci + 1] = add
         if not cjk:
             segments = self._vary_layout(segments, cc, rng)
         segments = self._style(segments, cc, cjk, rng)

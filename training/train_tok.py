@@ -78,8 +78,17 @@ class Shards(IterableDataset):
         files = self.files[wid::nw] or self.files
         sentences = ()
         if self.hard_frac or self.hard_embed_frac:
-            from negatives import SEPARATORS, hard_negative, load_pools
+            from negatives import SEPARATORS, ShapeFilter, hard_negative, load_pools
             sentences = load_pools()["train"].get("sentence", [])
+            shapes = ShapeFilter()
+
+            def hard_negative_ok():
+                # skip negatives with address-only token shapes ("CB8", "18.", "3/7")
+                for _ in range(8):
+                    h = hard_negative(rng, sentences)
+                    if shapes.ok(h):
+                        return h
+                return h
         while True:
             rng.shuffle(files)
             for f in files:
@@ -99,10 +108,10 @@ class Shards(IterableDataset):
                             for t, g in pairs:
                                 r = rng.random()
                                 if r < self.hard_frac:           # replace with a hard negative
-                                    t = hard_negative(rng, sentences)
+                                    t = hard_negative_ok()
                                     g = "." * len(t)
                                 elif r < self.hard_frac + self.hard_embed_frac and any(c != "." for c in g):
-                                    h = hard_negative(rng, sentences)  # address followed or preceded by one
+                                    h = hard_negative_ok()  # address followed or preceded by one
                                     sep = rng.choice(SEPARATORS)
                                     if rng.random() < 0.7:
                                         t, g = t + sep + h, g + "." * (len(sep) + len(h))

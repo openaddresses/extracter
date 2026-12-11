@@ -59,6 +59,32 @@ TRICKY2 = [
     ("Berlin", True), ("Oak Lane", True), ("SW1A 1AA", True), ("Floor 3", True), ("12 Main St", True),
 ]
 
+# (text, expected phone values) — hand-written
+PHONES = [
+    ("Visit us at 12 Main St, Springfield! Call 555-0100", ["555-0100"]),
+    ("Call 555-123-4567", ["555-123-4567"]),
+    ("Joe's Pizza, 221 Main St, Boston MA 02110, (617) 555-0134", ["(617) 555-0134"]),
+    ("Ship to: 4 Rue de Rivoli, 75004 Paris. Tel 01 23 45 67 89", ["01 23 45 67 89"]),
+    ("Tel: 030 1234567 - 030 7654321", ["030 1234567", "030 7654321"]),
+    ("Hauptstraße 5, 10115 Berlin, Telefon +49 30 9876543", ["+49 30 9876543"]),
+    ("Ring me on 07700 900123 when you're outside", ["07700 900123"]),
+    ("Reservations: +33 1 42 68 53 00", ["+33 1 42 68 53 00"]),
+    ("WhatsApp +55 11 98765-4321", ["+55 11 98765-4321"]),
+    ("1600 Pennsylvania Ave NW, Washington, DC 20500", []),
+    ("Order #12345 shipped", []),
+]
+
+
+def check_phones(p):
+    print("\nphone numbers (hand-written):")
+    right = 0
+    for text, want in PHONES:
+        got = [c[1] for c in p.parse(text) if c[0] == "phone"]
+        ok = got == want
+        right += ok
+        print(f"  {'ok ' if ok else 'BAD'} {text!r:62s} {got}")
+    print(f"  {right}/{len(PHONES)} right")
+
 
 def check_set(p, name, items):
     print(f"\n{name}:")
@@ -125,6 +151,8 @@ def main():
 
     check_set(p, "hand-written inputs (set 1)", TRICKY)
     check_set(p, "hand-written inputs (set 2, held out from template design)", TRICKY2)
+    if "phone" in p.labels():
+        check_phones(p)
 
 
 if __name__ == "__main__":

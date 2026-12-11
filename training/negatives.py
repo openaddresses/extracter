@@ -15,6 +15,7 @@ import hashlib
 import json
 import os
 import random
+import re
 import string
 
 DATA = os.path.join(os.path.dirname(__file__), "..", "data", "negatives")
@@ -68,7 +69,23 @@ def synthetic_phone(rng):
         f"8 ({d(3)}) {d(3)}-{d(2)}-{d(2)}", f"0{d(2)}-{d(4)}-{d(4)}", f"+81 {d(2)}-{d(4)}-{d(4)}",
         f"+39 0{d(2)} {d(7)}", f"+34 {d(3)} {d(3)} {d(3)}", f"+61 {d(1)} {d(4)} {d(4)}", f"1-800-{d(3)}-{d(4)}",
         f"0800 {d(3)} {d(3)}", f"+55 {d(2)} {d(5)}-{d(4)}", f"+91 {d(5)} {d(5)}",
+        # short local numbers and other common shapes
+        f"{d(3)}-{d(4)}", f"{d(3)} {d(4)}", f"{d(2)} {d(2)} {d(2)} {d(2)}", f"{d(4)} {d(4)}", f"{d(8)}",
+        f"0{d(2)}-{d(7)}", f"(0{d(2)}) {d(7)}", f"0{d(3)} {d(3)} {d(3)}", f"07{d(3)} {d(6)}",
+        f"+353 {d(1)} {d(3)} {d(4)}", f"{d(3)}-{d(4)} ext. {d(2)}", f"({d(3)}) {d(3)}-{d(4)} x{d(3)}",
+        f"+{rng.randrange(1, 99)}{d(9)}", f"{d(3)}/{d(6)}", f"0{d(3)}/{d(5)}",
     ])
+
+
+# words written before a phone number (left outside the phone span)
+PHONE_LEADS = ["Call", "Call us", "Call us at", "Call me at", "Phone:", "Phone", "Ph:", "Ph.", "Tel", "Tel:", "Tel.",
+               "Tel.:", "Tel. :", "T:", "T.", "P:", "Mobile:", "Mob:", "Mob.", "Cell:", "Cell", "WhatsApp:",
+               "WhatsApp", "Fax:", "Fax", "Text", "Text us at", "Telefon:", "Telefon", "Tel.-Nr.:", "Ruf an:",
+               "Tél. :", "Tél.", "Téléphone :", "Appelez le", "Teléfono:", "Tlf.", "Llámanos al", "Telefone:",
+               "Ligue", "Telefono:", "Chiamaci al", "Тел.:", "Тел", "Телефон:", "Звоните:", "電話：", "電話", "TEL",
+               "☎", "☎️", "📞", "Hotline:", "Contact:", "Reservations:", "Bookings:"]
+PHONE_TAILS = ["", "", "", " after 5pm", " anytime", " for details", " to book", " (24h)", " Mon-Fri",
+               " oder per E-Mail", " pour réserver", " para reservas", " ext. 4", " – thanks!"]
 
 
 def synthetic(rng):
@@ -142,9 +159,23 @@ class Negatives:
             out += t
         return out, spans
 
+    def phone_line(self):
+        """A standalone phone number, often with a lead word ("Call 555-0100 after 5pm")."""
+        rng = self.rng
+        num = rng.choice(self.pool["phone"]) if self.pool.get("phone") and rng.random() < 0.6 else synthetic_phone(rng)
+        lead = rng.choice(PHONE_LEADS) + rng.choice([" ", " ", ""]) if rng.random() < 0.65 else ""
+        if lead.endswith(("☎", "☎️", "📞")):
+            lead += " "
+        elif lead and not lead.endswith(" "):
+            lead += " "
+        tail = rng.choice(PHONE_TAILS)
+        return lead + num + tail, [(len(lead), len(lead) + len(num), "phone")]
+
     def pure(self):
         """A whole string with no address in it (one to three snippets); returns (text, spans)."""
         rng = self.rng
+        if rng.random() < 0.15:
+            return self.phone_line()
         sep = rng.choice(SEPARATORS[:4])
         pieces = []
         for i in range(1 if rng.random() < 0.7 else rng.randrange(2, 4)):
@@ -293,3 +324,74 @@ def hard_negative(rng, sentences=()):
         out = " ".join(number_like(rng) for _ in range(rng.randrange(1, 4)))
         if not out.replace(" ", "").isdigit():
             return out
+
+
+# ---------------------------------------------------------------------------------------
+# Shape filter: reject a generated hard negative if it contains a token whose shape is far
+# more common in real addresses than in ordinary text ("CB8" -> "A9", "25." -> "9.",
+# "3/7" -> "9/9"). Plain numbers and plain words are exempt: telling those apart by context
+# is the point of hard negatives.
+
+SHAPE_STATS = os.path.join(DATA, "shape_stats.json")
+
+
+def token_shape(tok):
+    out = []
+    for ch in tok:
+        c = "9" if ch.isdigit() else ("A" if ch.isupper() else "a") if ch.isalpha() else ch
+        if not out or out[-1] != c or c not in "9Aa":
+            out.append(c)
+    return "".join(out)
+
+
+EXEMPT_SHAPES = {"9", "9,", "a", "A", "Aa", "a,", "Aa,", "a.", "Aa.", "A,", "A.", "AaAa",
+                 "9.9", "9.9.9", "9.9,", "9,9.9"}           # prices, decimals, versions
+# times ("7pm", "12h30", "9:15am") and long tracking/serial codes are fine as negatives
+EXEMPT_TOKEN = re.compile(r"^\d{1,2}(?:am|pm|h|h\d\d|:\d\d(?:am|pm)?)[,.]?$|^[A-Z0-9]{11,}$", re.I)
+
+
+def build_shape_stats(dataset_dir, n_rows=600_000):
+    """Count token shapes in address rows of a built dataset and in the negative pools."""
+    import collections
+    import glob
+    import pyarrow.parquet as pq
+    addr = collections.Counter()
+    seen = 0
+    for f in sorted(glob.glob(os.path.join(dataset_dir, "train", "*.parquet"))):
+        t = pq.read_table(f, columns=["text", "source"]).to_pydict()
+        for text, src in zip(t["text"], t["source"]):
+            if src == "negative" or src.endswith("+context"):
+                continue
+            addr.update(token_shape(w) for w in text.split())
+            seen += 1
+        if seen >= n_rows:
+            break
+    neg = collections.Counter()
+    for kind, texts in load_pools()["train"].items():
+        if kind == "phone":
+            continue
+        for text in texts[:200_000]:
+            neg.update(token_shape(w) for w in text.split())
+    stats = {"addr_total": sum(addr.values()), "neg_total": sum(neg.values()),
+             "addr": {k: v for k, v in addr.items() if v >= 5}, "neg": {k: v for k, v in neg.items() if v >= 2}}
+    with open(SHAPE_STATS, "w") as f:
+        json.dump(stats, f)
+    return stats
+
+
+class ShapeFilter:
+    def __init__(self, ratio=8.0, min_addr_freq=2e-5, path=SHAPE_STATS):
+        with open(path) as f:
+            st = json.load(f)
+        at, nt = st["addr_total"], st["neg_total"]
+        self.bad = set()
+        for shape, c in st["addr"].items():
+            fa, fn = c / at, st["neg"].get(shape, 0) / nt
+            if shape not in EXEMPT_SHAPES and fa >= min_addr_freq and fa > ratio * (fn + 1e-7):
+                self.bad.add(shape)
+
+    def ok(self, text):
+        for w in text.split():
+            if token_shape(w) in self.bad and not EXEMPT_TOKEN.match(w) and any(c.isalnum() for c in w):
+                return False
+        return True
