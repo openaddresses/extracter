@@ -8,7 +8,9 @@ and [All the Places](https://alltheplaces.xyz) data.
   -> house_number=1600, street=Pennsylvania Ave, city=Washington, region=DC
 ```
 
-Labels: `name`, `house_number`, `street`, `unit`, `district`, `city`, `region`, `postcode`, `country`.
+Labels: `name`, `house_number`, `street`, `unit`, `district`, `city`, `region`, `postcode`,
+`country`, and (from tok-v7) `phone`. A phone number is extracted as a component but doesn't
+count as an address for the address score.
 
 The goal is to match or beat [libpostal](https://github.com/openvenues/libpostal) on accuracy
 while being far smaller (libpostal's parser model alone is 1.7 GB) and faster. The model is
@@ -36,19 +38,24 @@ curl -L -o ~/.local/share/addressparser/model.bin https://openaddresses.github.i
 
 Exact-match rate (every component right), native runtime:
 
-| | tok-v3 | tok-v4 (published) | tok-v5 (hard negatives) |
-|---|---|---|---|
-| Gold set (60 hand-labeled messy addresses) | 0.783 | **0.867** | 0.850 |
-| Real ATP `addr:full` strings, held-out spiders | 0.803 | **0.909** | 0.894 |
-| Held-out synthetic test, 76 countries | 0.784 | **0.888** | 0.875 |
-| Address score: held-out non-address text flagged at 0.5 | n/a | 0.4% | 0.4% |
-| Address score: hand-written tricky non-addresses flagged (set 2) | n/a | 25 / 30 | **2 / 30** |
-| Address score: hand-written addresses and fragments missed (set 2) | n/a | 0 / 15 | 0 / 15 |
+| | tok-v3 | tok-v4 (published) | tok-v5 | tok-v7 (phone label) |
+|---|---|---|---|---|
+| Gold set (60 hand-labeled messy addresses) | 0.783 | **0.867** | 0.850 | 0.817 |
+| Real ATP `addr:full` strings, held-out spiders | 0.803 | 0.909 | 0.894 | **0.911** |
+| Held-out synthetic test, 76 countries | 0.784 | **0.888** | 0.875 | 0.879 |
+| Address score: held-out non-address text flagged at 0.5 | n/a | 0.4% | 0.4% | 0.4% |
+| Address score: hand-written tricky non-addresses flagged (set 2) | n/a | 25 / 30 | **2 / 30** | 3 / 30 |
+| Address score: hand-written addresses and fragments missed (set 2) | n/a | 0 / 15 | 0 / 15 | 0 / 15 |
+| Phone numbers in held-out text found exactly | n/a | n/a | n/a | 0.982 |
 
-tok-v4 is the model served at the link below. tok-v5 is the same model fine-tuned on hard
-negatives. It is far better at rejecting short text with numbers ("Bus 42 is running 10 minutes
-late", "Error 404: page not found"), and gives up about 1.5 points of parsing accuracy.
-
+- tok-v4 is the model served at the link below.
+- tok-v5 is tok-v4 fine-tuned on hard negatives (short text with numbers, such as "Bus 42 is
+  running 10 minutes late"). Some of those negatives looked like address parts (postcode-like
+  codes, ordinals, `3/7`), which cost parsing accuracy.
+- tok-v7 is tok-v4 fine-tuned with those shapes removed from the hard negatives and with the
+  new `phone` label. It keeps tok-v4's accuracy on real addresses and rejects tricky
+  non-addresses about as well as tok-v5. The gold set is small: tok-v7's three extra misses
+  there are `12 bis`, `3º B` and `Roma RM`.
 
 ## How it works
 
@@ -128,18 +135,20 @@ uv run python training/extract_negatives.py data/atp/output.zip
 uv run python training/build_dataset.py --out data/dataset-v4
 export ADDRESSPARSER_DATA=data/dataset-v4
 uv run python training/train_tok.py --run tok-v4 --steps 30000
-uv run python training/train_tok.py --run tok-v5 --init checkpoints/tok-v4/model.pt --steps 10000 \
-  --lr 1e-3 --warmup 300 --hard-frac 0.06 --hard-embed-frac 0.04
-uv run python training/export_native.py checkpoints/tok-v5
-uv run python training/check_parity.py checkpoints/tok-v5
+uv run python training/build_dataset.py --out data/dataset-v5   # phone numbers labeled
+export ADDRESSPARSER_DATA=data/dataset-v5
+uv run python training/train_tok.py --run tok-v7 --init checkpoints/tok-v4/model.pt --steps 12000 \
+  --lr 1e-3 --warmup 300 --hard-frac 0.04 --hard-embed-frac 0.03
+uv run python training/export_native.py checkpoints/tok-v7
+uv run python training/check_parity.py checkpoints/tok-v7
 ```
 
 ## Evaluating
 
 ```sh
-uv run --group bench python training/evaluate.py checkpoints/tok-v5 --engine native
+uv run --group bench python training/evaluate.py checkpoints/tok-v7 --engine native
 uv run --group bench python training/evaluate.py --engine libpostal   # needs `brew install libpostal`
-uv run python training/eval_score.py checkpoints/tok-v5/model.bin --data data/dataset-v4
+uv run python training/eval_score.py checkpoints/tok-v7/model.bin --data data/dataset-v5
 ```
 
 Three test sets:

@@ -40,6 +40,10 @@ phone numbers, opening hours, URLs, order numbers) is left out of the parsed com
 | Go | `score, ok := parser.AddressScore(text)` | `ok == false` |
 | Java | `Float parser.addressScore(text)` | `null` |
 
+Models from tok-v7 on also have a `phone` label: telephone and fax numbers come out as their
+own component (`(617) 555-0134`). Phone numbers don't count toward the address score, and the
+libpostal-compatible interfaces leave them out because libpostal has no such label.
+
 A threshold of 0.5 suits most uses; see the precision and recall table in the main README
 to choose a stricter one. Short fragments that are plausible parts of an address (`Paris`,
 `Main Street`, `90210`) score as addresses, because geocoder queries look like that.

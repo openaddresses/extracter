@@ -30,9 +30,14 @@ pub fn libpostal_value(value: &str) -> String {
     value.split_whitespace().collect::<Vec<_>>().join(" ").to_lowercase()
 }
 
-/// Components as libpostal (value, label) pairs, in input order.
+/// Components as libpostal (value, label) pairs, in input order. Labels libpostal doesn't
+/// have (phone) are left out, so code written for libpostal never sees an unexpected label.
 pub fn to_libpostal(comps: &[Component]) -> Vec<(String, &'static str)> {
-    comps.iter().map(|c| (libpostal_value(&c.value), libpostal_label(c.label))).collect()
+    comps
+        .iter()
+        .filter(|c| c.label != "phone")
+        .map(|c| (libpostal_value(&c.value), libpostal_label(c.label)))
+        .collect()
 }
 
 /// Where the compatibility layers look for the model when not given a path:
@@ -77,6 +82,15 @@ pub fn missing_model_message(path: &std::path::Path, err: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn libpostal_output_leaves_out_phone() {
+        let c = |label, value: &str| Component {
+            label, value: value.into(), start: 0, end: 0, start_byte: 0, end_byte: 0,
+        };
+        let out = to_libpostal(&[c("street", "Main  St"), c("phone", "555-0100"), c("city", "Springfield")]);
+        assert_eq!(out, vec![("main st".to_string(), "road"), ("springfield".to_string(), "city")]);
+    }
 
     #[test]
     fn values_and_labels_match_libpostal_style() {

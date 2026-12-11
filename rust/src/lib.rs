@@ -289,7 +289,7 @@ fn char_tags(n_chars: usize, toks: &[(usize, usize)], tok_tags: &[usize], out: &
 const EDGE: &[char] = &[' ', ',', ';', ':', '\t', '\n', '-', '–', '—', '/', '|', '(', ')', '.'];
 
 /// Per-char tags -> (label index, start, end) spans, trimmed like parser.decode().
-fn decode(chars: &[char], tags: &[usize], unit_label: usize, out: &mut Vec<(usize, usize, usize)>) {
+fn decode(chars: &[char], tags: &[usize], unit_label: usize, phone_label: usize, out: &mut Vec<(usize, usize, usize)>) {
     out.clear();
     let mut spans: Vec<(usize, usize, usize)> = Vec::new();
     let mut cur: Option<(usize, usize, usize)> = None;
@@ -320,15 +320,32 @@ fn decode(chars: &[char], tags: &[usize], unit_label: usize, out: &mut Vec<(usiz
         spans.push(c);
     }
     for (lab, mut a, mut b) in spans {
-        while a < b && EDGE.contains(&chars[a]) && !(lab == unit_label && chars[a] == '#') {
+        while a < b
+            && EDGE.contains(&chars[a])
+            && !(lab == unit_label && chars[a] == '#')
+            && !(lab == phone_label && chars[a] == '(')
+        {
             a += 1;
         }
-        while b > a && EDGE.contains(&chars[b - 1]) && !(chars[b - 1] == '.' && b - a > 2 && chars[b - 2].is_alphabetic()) {
+        while b > a
+            && EDGE.contains(&chars[b - 1])
+            && !(chars[b - 1] == '.' && b - a > 2 && chars[b - 2].is_alphabetic())
+            && !(lab == phone_label && chars[b - 1] == ')' && chars[a..b].contains(&'('))
+        {
             b -= 1;
         }
-        if b > a {
-            out.push((lab, a, b));
+        if b <= a {
+            continue;
         }
+        // pieces of one phone number ("555-123-4567") split by a single space, dash or dot;
+        // " - " and the like usually separate two numbers
+        if let Some(last) = out.last_mut() {
+            if lab == phone_label && last.0 == phone_label && a == last.2 + 1 && matches!(chars[last.2], ' ' | '-' | '.') {
+                last.2 = b;
+                continue;
+            }
+        }
+        out.push((lab, a, b));
     }
 }
 
@@ -364,6 +381,7 @@ pub struct Parser {
     model: Model,
     labels: Vec<&'static str>,
     unit_label: usize,
+    phone_label: usize,
 }
 
 /// Reusable buffers so parsing allocates almost nothing per call.
@@ -393,7 +411,8 @@ impl Parser {
         let labels: Vec<&'static str> =
             model.cfg.labels.iter().map(|s| &*Box::leak(s.clone().into_boxed_str())).collect();
         let unit_label = labels.iter().position(|&l| l == "unit").unwrap_or(usize::MAX);
-        Ok(Parser { model, labels, unit_label })
+        let phone_label = labels.iter().position(|&l| l == "phone").unwrap_or(usize::MAX);
+        Ok(Parser { model, labels, unit_label, phone_label })
     }
 
     pub fn model(&self) -> &Model {
@@ -447,7 +466,7 @@ impl Parser {
         token_features(&s.chars, &s.toks, &fc, &mut s.folded, &mut s.feats, &mut s.offsets);
         self.model.forward(&s.feats, &s.offsets, &mut s.work, &mut s.tok_tags);
         char_tags(s.chars.len(), &s.toks, &s.tok_tags, &mut s.char_tags);
-        decode(&s.chars, &s.char_tags, self.unit_label, &mut s.spans);
+        decode(&s.chars, &s.char_tags, self.unit_label, self.phone_label, &mut s.spans);
         s.spans.len()
     }
 

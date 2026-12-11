@@ -15,7 +15,7 @@
    TYPE Archivo for headings, Courier Prime for the typed address, Inter for everything else
    LAYOUT blue band with title and envelope full width; below, result and token confidence side by side, then batch */
 :root{color-scheme:light dark;--bg:light-dark(#ffffff,#0e1420);--ink:light-dark(#14171c,#e9edf3);--mute:light-dark(#5b6472,#9aa5b5);--line:light-dark(#dde2ea,#273246);--panel:light-dark(#f4f6fa,#151d2c);--blue:#12305e;--blue2:light-dark(#12305e,#0a1a35);--paper:light-dark(#ffffff,#f3f1ec);--paperink:#1b1d22;--red:#d7263d;--air:#2a5bd7;
---c-name:light-dark(#7b4fb0,#b996e6);--c-house_number:light-dark(#c8102e,#ff7085);--c-street:light-dark(#1f56c8,#7fa6ff);--c-unit:light-dark(#b85c00,#ffad5c);--c-district:light-dark(#0b7f63,#4fd1ae);--c-city:light-dark(#00799e,#4cc7ee);--c-region:light-dark(#7d5a00,#e0b84a);--c-postcode:light-dark(#b0127a,#ff6fc8);--c-country:light-dark(#4a5560,#aab4c0)}
+--c-name:light-dark(#7b4fb0,#b996e6);--c-house_number:light-dark(#c8102e,#ff7085);--c-street:light-dark(#1f56c8,#7fa6ff);--c-unit:light-dark(#b85c00,#ffad5c);--c-district:light-dark(#0b7f63,#4fd1ae);--c-city:light-dark(#00799e,#4cc7ee);--c-region:light-dark(#7d5a00,#e0b84a);--c-postcode:light-dark(#b0127a,#ff6fc8);--c-country:light-dark(#4a5560,#aab4c0);--c-phone:light-dark(#3b6e14,#9bd66a)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0}
@@ -257,8 +257,8 @@ postal.parser.parse_address(&quot;781 Franklin Ave Brooklyn NY 11216&quot;);
 <script type="module">
 import { AddressParser } from "./addressparser.mjs";
 {
-const LABELS = ["name","house_number","street","unit","district","city","region","postcode","country"];
-const NICE = {name:"name",house_number:"house number",street:"street",unit:"unit",district:"district",city:"city",region:"region",postcode:"postcode",country:"country"};
+const LABELS = ["name","house_number","street","unit","district","city","region","postcode","country","phone"];
+const NICE = {name:"name",house_number:"house number",street:"street",unit:"unit",district:"district",city:"city",region:"region",postcode:"postcode",country:"country",phone:"phone"};
 const EXAMPLES = [
  ["US","350 5th Ave Suite 3400 New York NY 10118"],["GB","Flat 3, 221B Baker St, London NW1 6XE, United Kingdom"],
  ["CA","1000 rue De La Gauchetière O, Montréal, QC H3B 4W5"],["DE","Saarbrückener Str. 230, 38116 Braunschweig, Deutschland"],

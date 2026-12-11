@@ -124,7 +124,8 @@ const LIBPOSTAL_LABEL = {
 
 /** Our components as libpostal-style [{value, component}]. */
 export function toLibpostal(components) {
-  return components.map(({ label, value }) => ({
+  // labels libpostal doesn't have (phone) are left out
+  return components.filter(({ label }) => label in LIBPOSTAL_LABEL).map(({ label, value }) => ({
     value: value.split(/\s+/).filter(Boolean).join(" ").toLowerCase(),
     component: LIBPOSTAL_LABEL[label] || "house",
   }));

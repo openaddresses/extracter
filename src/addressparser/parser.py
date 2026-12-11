@@ -33,12 +33,20 @@ def decode(text, tags):
         spans.append(cur)
     out = []
     for lab, a, b in spans:
-        while a < b and text[a] in EDGE and not (LABELS[lab] == "unit" and text[a] == "#"):
+        name = LABELS[lab]
+        while a < b and text[a] in EDGE and not (name == "unit" and text[a] == "#") and not (name == "phone" and text[a] == "("):
             a += 1
-        while b > a and text[b - 1] in EDGE and not (text[b - 1] == "." and b - a > 2 and text[b - 2].isalpha()):
+        while b > a and text[b - 1] in EDGE and not (text[b - 1] == "." and b - a > 2 and text[b - 2].isalpha()) \
+                and not (name == "phone" and text[b - 1] == ")" and "(" in text[a:b]):
             b -= 1
-        if b > a:
-            out.append((LABELS[lab], a, b))
+        if b <= a:
+            continue
+        # pieces of one phone number ("555-123-4567") split by a single space, dash or dot;
+        # " - " and the like usually separate two numbers
+        if out and name == "phone" and out[-1][0] == "phone" and a == out[-1][2] + 1 and text[out[-1][2]] in " -.":
+            out[-1] = ("phone", out[-1][1], b)
+            continue
+        out.append((name, a, b))
     return out
 
 
