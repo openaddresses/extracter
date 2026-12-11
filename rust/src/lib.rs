@@ -290,6 +290,27 @@ fn char_tags(n_chars: usize, toks: &[(usize, usize)], tok_tags: &[usize], out: &
 
 const EDGE: &[char] = &[' ', ',', ';', ':', '\t', '\n', '-', '–', '—', '/', '|', '(', ')', '.'];
 
+/// The model sometimes starts a dotted or dashed phone number one group late in running text
+/// ("line at 617.555.0150" -> "555.0150"). Take in up to two directly preceding digit groups
+/// (1-4 digits) joined by the same separator the number already uses, back to `floor`.
+fn extend_phone_back(chars: &[char], mut a: usize, b: usize, floor: usize) -> usize {
+    for _ in 0..2 {
+        if a < 2 || !matches!(chars[a - 1], '.' | '-') || !chars[a..b].contains(&chars[a - 1]) {
+            break;
+        }
+        let mut s = a - 1;
+        while s > floor && a - 1 - s < 4 && chars[s - 1].is_ascii_digit() {
+            s -= 1;
+        }
+        let sep = chars[a - 1];
+        if s == a - 1 || (s > 0 && (chars[s - 1].is_alphanumeric() || (matches!(chars[s - 1], '.' | '-' | ',') && chars[s - 1] != sep))) {
+            break;
+        }
+        a = s;
+    }
+    a
+}
+
 /// Per-char tags -> (label index, start, end) spans, trimmed like parser.decode().
 fn decode(chars: &[char], tags: &[usize], unit_label: usize, phone_label: usize, out: &mut Vec<(usize, usize, usize)>) {
     out.clear();
@@ -348,6 +369,12 @@ fn decode(chars: &[char], tags: &[usize], unit_label: usize, phone_label: usize,
             }
         }
         out.push((lab, a, b));
+    }
+    for k in 0..out.len() {
+        if out[k].0 == phone_label {
+            let floor = if k > 0 { out[k - 1].2 } else { 0 };
+            out[k].1 = extend_phone_back(chars, out[k].1, out[k].2, floor);
+        }
     }
 }
 
@@ -419,6 +446,15 @@ impl Parser {
 
     pub fn model(&self) -> &Model {
         &self.model
+    }
+
+    /// Feature hashing settings of the loaded model.
+    pub fn feature_config(&self) -> FeatureConfig {
+        FeatureConfig {
+            table_size: self.model.cfg.table_size,
+            max_ngrams: self.model.cfg.max_ngrams,
+            max_token_chars: self.model.cfg.max_token_chars,
+        }
     }
 
     pub fn labels(&self) -> &[&'static str] {
@@ -515,6 +551,18 @@ impl Parser {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn phone_takes_in_leading_groups() {
+        let t: Vec<char> = "line at 617.555.0150.".chars().collect();
+        assert_eq!(super::extend_phone_back(&t, 12, 20, 0), 8);
+        let t: Vec<char> = "1.617.555.0150".chars().collect();
+        assert_eq!(super::extend_phone_back(&t, 6, 14, 0), 0);
+        // a different separator, or a group glued to a word, stays out
+        let t: Vec<char> = "617 555.0150 A12.555.0150".chars().collect();
+        assert_eq!(super::extend_phone_back(&t, 4, 12, 0), 4);
+        assert_eq!(super::extend_phone_back(&t, 17, 25, 0), 17);
+    }
+
     use super::*;
 
     #[test]
@@ -552,6 +600,8 @@ mod tests {
         assert_eq!(addr.len(), 1, "{ms:?}");
         assert!(addr[0].components.iter().any(|c| c.label == "postcode" && c.value == "02110"));
         assert!(ms.iter().any(|m| m.kind == "phone" && m.text == "(617) 555-0134"));
+        let dotted = p.extract("Questions? Call our catering line at 617.555.0150.", 0.5);
+        assert!(dotted.iter().any(|m| m.kind == "phone" && m.text == "617.555.0150"), "{dotted:?}");
     }
 
     #[test]

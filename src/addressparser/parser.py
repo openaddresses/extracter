@@ -11,6 +11,22 @@ EDGE = " ,;:\t\n-–—/|()."
 MAX_LEN = 256
 
 
+def _extend_phone_back(text, a, b, floor):
+    """Take in up to two digit groups (1-4 digits) directly before a phone number joined by the
+    separator it already uses: the model sometimes starts "617.555.0150" at "555" in running text.
+    Mirrors extend_phone_back in rust/src/lib.rs."""
+    for _ in range(2):
+        if a < 2 or text[a - 1] not in ".-" or text[a - 1] not in text[a:b]:
+            break
+        s = a - 1
+        while s > floor and a - 1 - s < 4 and text[s - 1].isascii() and text[s - 1].isdigit():
+            s -= 1
+        if a - 1 == s or (s > 0 and (text[s - 1].isalnum() or (text[s - 1] in ".-," and text[s - 1] != text[a - 1]))):
+            break
+        a = s
+    return a
+
+
 def decode(text, tags):
     """Per-character tags -> list of (label, start, end)."""
     spans = []
@@ -47,6 +63,9 @@ def decode(text, tags):
             out[-1] = ("phone", out[-1][1], b)
             continue
         out.append((name, a, b))
+    for k, (name, a, b) in enumerate(out):
+        if name == "phone":
+            out[k] = (name, _extend_phone_back(text, a, b, out[k - 1][2] if k else 0), b)
     return out
 
 
