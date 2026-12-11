@@ -124,7 +124,7 @@ def evaluate(embedder, finder, batches, thresholds=(0.05, 0.1, 0.2, 0.3, 0.5)):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--parser", default="checkpoints/tok-v8", help="parser checkpoint dir (model.pt and model.bin)")
+    ap.add_argument("--parser", default="checkpoints/tok-v11", help="parser checkpoint dir (model.pt and model.bin)")
     ap.add_argument("--run", required=True)
     ap.add_argument("--steps", type=int, default=20000)
     ap.add_argument("--batch", type=int, default=32)

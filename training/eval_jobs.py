@@ -3,7 +3,7 @@
 Positive kinds must parse exactly (the same components, character for character; phone
 numbers ignored); negative kinds must have no address component and a low address score.
 
-Usage: uv run python training/eval_jobs.py checkpoints/tok-v8/model.bin [--n 3000]
+Usage: uv run python training/eval_jobs.py checkpoints/tok-v11/model.bin [--n 3000]
 """
 
 import argparse

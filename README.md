@@ -45,14 +45,15 @@ curl -L -o ~/.local/share/addressparser/model.bin https://openaddresses.github.i
 
 Exact-match rate (every component right), native runtime:
 
-| | tok-v4 | tok-v5 | tok-v7 | tok-v8 (published) |
-|---|---|---|---|---|
-| Gold set (60 hand-labeled messy addresses) | **0.867** | 0.850 | 0.817 | **0.867** |
-| Real ATP `addr:full` strings, held-out spiders | 0.909 | 0.894 | 0.911 | **0.918** |
-| Held-out synthetic test, 76 countries (v6 set) | **0.878** | n/a | n/a | 0.874 |
-| Hand-written tricky non-addresses flagged (set 2, of 30) | 25 | **2** | 3 | 5 |
-| Hand-written addresses and fragments missed (set 2, of 15) | 0 | 0 | 0 | 0 |
-| Hand-written phone cases right (of 11) | n/a | n/a | 8 | **10** |
+| | tok-v4 | tok-v5 | tok-v7 | tok-v8 | tok-v11 (published) |
+|---|---|---|---|---|---|
+| Gold set (60 hand-labeled messy addresses) | **0.867** | 0.850 | 0.817 | **0.867** | **0.867** |
+| Real ATP `addr:full` strings, held-out spiders | 0.909 | 0.894 | 0.911 | **0.918** | 0.915 |
+| Held-out synthetic test, 76 countries (v6 set) | **0.878** | n/a | n/a | 0.874 | 0.872 |
+| Hand-written tricky non-addresses flagged (set 2, of 30) | 25 | **2** | 3 | 5 | 3 |
+| Hand-written addresses and fragments missed (set 2, of 15) | 0 | 0 | 0 | 0 | 0 |
+| Hand-written phone cases right (of 11) | n/a | n/a | 8 | **10** | **10** |
+| Generated job-posting text parsed exactly (`training/eval_jobs.py`) | | | | 0.140 | **0.889** |
 
 - tok-v4: the first model with an address score.
 - tok-v5: tok-v4 fine-tuned on hard negatives (short text with numbers). Its negatives
@@ -67,8 +68,16 @@ Exact-match rate (every component right), native runtime:
     addresses than in ordinary text.
 
   It parses best of all, at the cost of slightly weaker rejection of tricky non-addresses
-  than tok-v5 and tok-v7. **tok-v8 is the model served at the download link**, together with the
-  finder-v2 finder that `extract()` uses (see [Extracting from long text](#extracting-from-long-text)).
+  than tok-v5 and tok-v7.
+- tok-v11: tok-v8 fine-tuned with job-posting and store-listing text mixed in
+  (`training/jobs.py`): addresses after template fields (`Work Location:`, `Job Schedule Full
+  time Locations`) or before them (`Schedule: Days`, `Benefits include`), store numbers and
+  brands around an address (`6082 - Bristol - …`, `Store #1234 -`), coded site strings
+  (`US-CA-GOLETA-H01 ~ 6380 Hollister Ave ~ BLDG H01`), a city and state named in prose, and
+  negatives: template field runs, comma and bullet lists, counts and money, hospital unit names
+  (`8 W Medical Surgical`). Ordinary parsing is within 0.3 points of tok-v8.
+  **tok-v11 is the model served at the download link**, together with the finder-v5 finder that
+  `extract()` uses (see [Extracting from long text](#extracting-from-long-text)).
 
 ## How it works
 
@@ -165,10 +174,15 @@ the same addresses:
 | | Full pass | With finder |
 |---|---|---|
 | Time, 20,000 words of mostly prose | 419 ms | 32 ms |
-| Hand-written pages (`tests/pages.jsonl`): address recall / precision | 1.000 / 0.800 | 1.000 / 0.800 |
-| Hand-written pages: phone recall / precision | 0.933 / 0.875 | 1.000 / 1.000 |
-| 500 generated test pages: address recall / precision | 0.832 / 0.934 | 0.848 / 0.942 |
-| 500 generated test pages: phone recall / precision | 0.916 / 0.922 | 0.925 / 0.925 |
+| Hand-written pages (`tests/pages.jsonl`): address recall / precision | 1.000 / 0.923 | 1.000 / 0.923 |
+| Hand-written pages: phone recall / precision | 1.000 / 1.000 | 1.000 / 1.000 |
+| Hand-written job postings (`tests/jobs.jsonl`): address recall / precision | 1.000 / 1.000 | 1.000 / 1.000 |
+| 500 generated test pages: address recall / precision | 0.853 / 0.926 | 0.859 / 0.918 |
+| 500 generated test pages: phone recall / precision | 0.960 / 0.969 | 0.962 / 0.956 |
+| 500 generated job postings: address recall / precision | 0.948 / 0.957 | 0.956 / 0.948 |
+
+(tok-v11 with finder-v5. With tok-v8 and finder-v2, the previous release, generated job postings
+scored 0.896 / 0.461: template fields, lists and unit names were reported as addresses.)
 
 In Python, `extract(text, finder=False)` runs the tagger over the whole text instead.
 
@@ -202,17 +216,21 @@ uv run python training/train_tok.py --run tok-v8 --init checkpoints/tok-v4/model
 uv run python training/export_native.py checkpoints/tok-v8
 uv run python training/check_parity.py checkpoints/tok-v8
 # the stage-1 finder for extract(), stored in the same model file
-uv run python training/train_finder.py --parser checkpoints/tok-v8 --run finder-v2 --conv 16 --dilations 1,2,4,8
-uv run python training/export_native.py checkpoints/tok-v8 --finder checkpoints/finder-v2 --out checkpoints/finder-v2/model.bin
+uv run python training/train_tok.py --run tok-v11 --init checkpoints/tok-v8/model.pt --steps 12000 \
+  --lr 1e-3 --warmup 300 --hard-frac 0.03 --hard-embed-frac 0.025 --jobs-frac 0.06
+uv run python training/export_native.py checkpoints/tok-v11
+uv run python training/train_finder.py --parser checkpoints/tok-v11 --run finder-v5 --conv 16 --dilations 1,2,4,8 --p-jobs 0.25
+uv run python training/export_native.py checkpoints/tok-v11 --finder checkpoints/finder-v5 --out checkpoints/finder-v5/model.bin
 ```
 
 ## Evaluating
 
 ```sh
-uv run --group bench python training/evaluate.py checkpoints/tok-v8 --engine native
+uv run --group bench python training/evaluate.py checkpoints/tok-v11 --engine native
 uv run --group bench python training/evaluate.py --engine libpostal   # needs `brew install libpostal`
-uv run python training/eval_score.py checkpoints/tok-v8/model.bin --data data/dataset-v6
-uv run python training/eval_extract.py checkpoints/finder-v2/model.bin --synthetic 500 --bench 20000   # extract()
+uv run python training/eval_score.py checkpoints/tok-v11/model.bin --data data/dataset-v6
+uv run python training/eval_jobs.py checkpoints/tok-v11/model.bin   # job-posting text
+uv run python training/eval_extract.py checkpoints/finder-v5/model.bin --synthetic 500 --jobs 500 --bench 20000   # extract()
 ```
 
 Three test sets:

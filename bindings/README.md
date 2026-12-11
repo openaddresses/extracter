@@ -25,7 +25,7 @@ to each [GitHub release](https://github.com/openaddresses/extracter/releases); t
 
 ## Is it an address?
 
-The published model (tok-v8, at https://openaddresses.github.io/extracter/model.bin) gives an
+The published model (tok-v11, at https://openaddresses.github.io/extracter/model.bin) gives an
 **address score**: the
 probability that a string contains an address at all. Text around an address (greetings,
 phone numbers, opening hours, URLs, order numbers) is left out of the parsed components, so
