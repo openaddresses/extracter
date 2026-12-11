@@ -38,24 +38,29 @@ curl -L -o ~/.local/share/addressparser/model.bin https://openaddresses.github.i
 
 Exact-match rate (every component right), native runtime:
 
-| | tok-v3 | tok-v4 (published) | tok-v5 | tok-v7 (phone label) |
+| | tok-v4 (published) | tok-v5 | tok-v7 | tok-v8 |
 |---|---|---|---|---|
-| Gold set (60 hand-labeled messy addresses) | 0.783 | **0.867** | 0.850 | 0.817 |
-| Real ATP `addr:full` strings, held-out spiders | 0.803 | 0.909 | 0.894 | **0.911** |
-| Held-out synthetic test, 76 countries | 0.784 | **0.888** | 0.875 | 0.879 |
-| Address score: held-out non-address text flagged at 0.5 | n/a | 0.4% | 0.4% | 0.4% |
-| Address score: hand-written tricky non-addresses flagged (set 2) | n/a | 25 / 30 | **2 / 30** | 3 / 30 |
-| Address score: hand-written addresses and fragments missed (set 2) | n/a | 0 / 15 | 0 / 15 | 0 / 15 |
-| Phone numbers in held-out text found exactly | n/a | n/a | n/a | 0.982 |
+| Gold set (60 hand-labeled messy addresses) | **0.867** | 0.850 | 0.817 | **0.867** |
+| Real ATP `addr:full` strings, held-out spiders | 0.909 | 0.894 | 0.911 | **0.918** |
+| Held-out synthetic test, 76 countries (v6 set) | **0.878** | n/a | n/a | 0.874 |
+| Hand-written tricky non-addresses flagged (set 2, of 30) | 25 | **2** | 3 | 5 |
+| Hand-written addresses and fragments missed (set 2, of 15) | 0 | 0 | 0 | 0 |
+| Hand-written phone cases right (of 11) | n/a | n/a | 8 | **10** |
 
-- tok-v4 is the model served at the link below.
-- tok-v5 is tok-v4 fine-tuned on hard negatives (short text with numbers, such as "Bus 42 is
-  running 10 minutes late"). Some of those negatives looked like address parts (postcode-like
-  codes, ordinals, `3/7`), which cost parsing accuracy.
-- tok-v7 is tok-v4 fine-tuned with those shapes removed from the hard negatives and with the
-  new `phone` label. It keeps tok-v4's accuracy on real addresses and rejects tricky
-  non-addresses about as well as tok-v5. The gold set is small: tok-v7's three extra misses
-  there are `12 bis`, `3º B` and `Roma RM`.
+- tok-v4: the model served at the link below.
+- tok-v5: tok-v4 fine-tuned on hard negatives (short text with numbers). Its negatives
+  included address-like shapes (postcode-like codes, ordinals, `3/7`), which cost parsing
+  accuracy.
+- tok-v7: tok-v4 fine-tuned with those shapes removed and a new `phone` label.
+- tok-v8: tok-v4 fine-tuned on tok-v7's data plus:
+  - Spanish/Portuguese, French and Italian unit styles (`3º B`, `Bât. B Esc. 2`, `Scala B Int. 7`);
+  - Italian province codes (`Roma RM`);
+  - phone numbers after lead words (`Call 555-0100`) and in short local formats;
+  - a filter that drops generated negatives containing token shapes far more common in
+    addresses than in ordinary text.
+
+  It parses best of all, at the cost of slightly weaker rejection of tricky non-addresses
+  than tok-v5 and tok-v7.
 
 ## How it works
 
@@ -135,20 +140,21 @@ uv run python training/extract_negatives.py data/atp/output.zip
 uv run python training/build_dataset.py --out data/dataset-v4
 export ADDRESSPARSER_DATA=data/dataset-v4
 uv run python training/train_tok.py --run tok-v4 --steps 30000
-uv run python training/build_dataset.py --out data/dataset-v5   # phone numbers labeled
-export ADDRESSPARSER_DATA=data/dataset-v5
-uv run python training/train_tok.py --run tok-v7 --init checkpoints/tok-v4/model.pt --steps 12000 \
-  --lr 1e-3 --warmup 300 --hard-frac 0.04 --hard-embed-frac 0.03
-uv run python training/export_native.py checkpoints/tok-v7
-uv run python training/check_parity.py checkpoints/tok-v7
+uv run python training/build_dataset.py --out data/dataset-v6   # phone numbers labeled
+uv run python -c "import sys; sys.path.insert(0, 'training'); import negatives; negatives.build_shape_stats('data/dataset-v6')"
+export ADDRESSPARSER_DATA=data/dataset-v6
+uv run python training/train_tok.py --run tok-v8 --init checkpoints/tok-v4/model.pt --steps 12000 \
+  --lr 1e-3 --warmup 300 --hard-frac 0.03 --hard-embed-frac 0.025
+uv run python training/export_native.py checkpoints/tok-v8
+uv run python training/check_parity.py checkpoints/tok-v8
 ```
 
 ## Evaluating
 
 ```sh
-uv run --group bench python training/evaluate.py checkpoints/tok-v7 --engine native
+uv run --group bench python training/evaluate.py checkpoints/tok-v8 --engine native
 uv run --group bench python training/evaluate.py --engine libpostal   # needs `brew install libpostal`
-uv run python training/eval_score.py checkpoints/tok-v7/model.bin --data data/dataset-v5
+uv run python training/eval_score.py checkpoints/tok-v8/model.bin --data data/dataset-v6
 ```
 
 Three test sets:
