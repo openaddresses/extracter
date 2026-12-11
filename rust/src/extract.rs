@@ -74,14 +74,43 @@ pub(crate) fn normalize(text: &str, chars: &mut Vec<char>, orig: &mut Vec<(usize
 
 /// In running text a lone capitalised word ("Catering") parses as a plausible city or
 /// street, and a lone number as a house number. An extracted address needs two different
-/// kinds of component including a house number or postcode, or three different kinds
-/// (street + city + region, say).
+/// kinds of component including a house number or postcode, three different kinds
+/// (street + city + region, say), or a city with its region or country.
 fn substantial(comps: &[Component]) -> bool {
     let mut distinct: Vec<&str> = comps.iter().map(|c| c.label).filter(|&l| l != "phone").collect();
     distinct.sort_unstable();
     distinct.dedup();
-    let anchored = distinct.iter().any(|&l| l == "house_number" || l == "postcode");
-    distinct.len() >= 3 || (anchored && distinct.len() >= 2)
+    let has = |x: &str| distinct.iter().any(|&l| l == x);
+    let anchored = has("house_number") || has("postcode");
+    // a place named in prose ("a nursing job in Nashville, Tennessee") is a city and its region
+    let place = has("city") && (has("region") || has("country"));
+    distinct.len() >= 3 || (anchored && distinct.len() >= 2) || place
+}
+
+fn is_separator(c: char) -> bool {
+    matches!(c, ' ' | ',' | ';' | '-' | '–' | '/' | '|' | '·' | '.' | '~')
+}
+
+/// Whether two address components with `gap` between them belong to one match: a few
+/// separators, or separators around one short code with a digit in it (the site code in
+/// "US-CA-GOLETA-H01 ~ 6380 Hollister Ave").
+fn gap_joins(gap: &[char]) -> bool {
+    if gap.len() <= MAX_GAP && gap.iter().all(|&c| is_separator(c)) {
+        return true;
+    }
+    if gap.len() > MAX_GAP + 4 {
+        return false;
+    }
+    let code: Vec<char> = gap.iter().copied().skip_while(|&c| is_separator(c)).collect();
+    let code: Vec<char> = code.into_iter().take_while(|&c| !is_separator(c)).collect();
+    let seps = gap.iter().filter(|&&c| is_separator(c)).count();
+    !code.is_empty()
+        && code.len() <= 4
+        && code.len() + seps == gap.len()
+        && code.iter().all(|c| c.is_alphanumeric())
+        && code.iter().any(|c| c.is_ascii_digit())
+        && gap.first().map_or(false, |&c| is_separator(c))
+        && gap.last().map_or(false, |&c| is_separator(c))
 }
 
 impl Parser {
@@ -191,9 +220,7 @@ impl Parser {
             let (last, last_byte, last_len) = s.orig[b - 1];
             (start, last + 1, start_byte, last_byte + last_len)
         };
-        let gap_ok = |a: usize, b: usize| -> bool {
-            b - a <= MAX_GAP && s.chars[a..b].iter().all(|c| matches!(c, ' ' | ',' | ';' | '-' | '–' | '/' | '|' | '·' | '.'))
-        };
+        let gap_ok = |a: usize, b: usize| gap_joins(&s.chars[a..b]);
 
         let mut out = Vec::new();
         let spans = s.spans.clone();
@@ -242,5 +269,26 @@ impl Parser {
             i = j;
         }
         out
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::gap_joins;
+
+    fn joins(s: &str) -> bool {
+        gap_joins(&s.chars().collect::<Vec<_>>())
+    }
+
+    #[test]
+    fn gaps_that_join_components() {
+        assert!(joins(", "));
+        assert!(joins(" ~ "));
+        assert!(joins("-H01 ~ "));
+        assert!(joins("-906 ~ "));
+        assert!(!joins(" or "));          // a word, not a code
+        assert!(!joins(" Schedule: "));
+        assert!(!joins("H01 ~ "));        // must sit between separators
+        assert!(!joins(" - 12345 - "));   // too long a code
     }
 }

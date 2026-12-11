@@ -153,8 +153,8 @@ may be part of an address or a phone number. The full tagger then runs only over
 plus 4 tokens of context either side, in overlapping windows of 48 tokens (the length it was
 trained on). Address components close together become one match, which is re-parsed on its own
 for its components and score. A match needs two kinds of component including a house number or
-postcode, or three kinds, so a stray capitalised word or a lone number isn't reported as an
-address.
+postcode, three kinds, or a city with its region or country ("a nursing job in Nashville,
+Tennessee"), so a stray capitalised word or a lone number isn't reported as an address.
 
 The finder was trained on generated web-page-like text (prose in 36 languages, menus, prices,
 opening hours, links, near-miss numbers, with addresses and phone numbers in blocks, in
