@@ -211,6 +211,7 @@ jobs:
             tar -czf "release/$(basename "$d").tar.gz" -C artifacts "$(basename "$d")"
           done
           cp artifacts/wheel-*/*.whl artifacts/sdist/*.tar.gz release/
+          curl -sSfL -o release/model.bin "$MODEL_URL"
           ls -la release
       - name: Create release
         env:
