@@ -48,6 +48,26 @@ def encode(text, tags, table_size):
     return [f[:MAX_FEATS] for f in feats], ys
 
 
+def truncate(rng, text, tags):
+    """Cut an address short, as an autocomplete box sees it: at a word end, after the separator
+    following a word, or part-way into a word. The tags are cut with it."""
+    toks = tokenize(text)
+    if len(toks) < 2 or all(c == "." for c in tags):
+        return text, tags
+    a, b = toks[rng.randrange(len(toks) - 1)] if rng.random() < 0.9 else toks[-1]
+    r = rng.random()
+    if r < 0.45 and b - a >= 2:
+        k = a + rng.randint(1, b - a - 1)   # part-way into a word
+    elif r < 0.75:
+        k = b                               # right after a word
+    else:
+        k = b + 1                           # with the separator after it
+        while k < len(text) and text[k] in " ,;" and rng.random() < 0.5:
+            k += 1
+    k = min(k, len(text))
+    return text[:k], tags[:k]
+
+
 def collate(examples, table_size):
     examples = [e for e in examples if e is not None]
     T = max(len(f) for f, _ in examples)
@@ -65,8 +85,9 @@ def collate(examples, table_size):
 
 class Shards(IterableDataset):
     def __init__(self, split, table_size, batch, seed, real_weight=0.0, hard_frac=0.0, hard_embed_frac=0.0,
-                 jobs_frac=0.0):
+                 jobs_frac=0.0, prefix_frac=0.0):
         self.hard_frac, self.hard_embed_frac, self.jobs_frac = hard_frac, hard_embed_frac, jobs_frac
+        self.prefix_frac = prefix_frac
         self.files = sorted(glob.glob(os.path.join(os.environ.get("ADDRESSPARSER_DATA", DATA), split, "*.parquet")))
         self.real = load_split("atp_real_train") if real_weight else None
         self.real_weight = real_weight
@@ -127,6 +148,8 @@ class Shards(IterableDataset):
                             pairs = out
                         if jobs:   # job-posting and store-listing text (training/jobs.py)
                             pairs = [jobs.example() if rng.random() < self.jobs_frac else p for p in pairs]
+                        if self.prefix_frac:   # addresses cut short, for autocomplete
+                            pairs = [truncate(rng, *p) if rng.random() < self.prefix_frac else p for p in pairs]
                         ex = [encode(t, g, self.table_size) for t, g in pairs]
                     yield collate(ex, self.table_size)
 
@@ -206,6 +229,8 @@ def main():
     ap.add_argument("--hard-frac", type=float, default=0.0, help="share of training rows replaced by hard negatives")
     ap.add_argument("--hard-embed-frac", type=float, default=0.0, help="share of rows with a hard negative attached")
     ap.add_argument("--jobs-frac", type=float, default=0.0, help="share of rows replaced by job-posting text (jobs.py)")
+    ap.add_argument("--prefix-frac", type=float, default=0.0,
+                    help="share of rows cut short at a word end or mid-word (autocomplete)")
     ap.add_argument("--score-weight", type=float, default=0.5, help="weight of the address-score loss (0: no score head)")
     ap.add_argument("--device", default="mps" if torch.backends.mps.is_available() else "cpu")
     args = ap.parse_args()
@@ -240,7 +265,7 @@ def main():
         opt, lambda s: min(1, (s + 1) / warm) * 0.5 * (1 + math.cos(math.pi * min(1, s / args.steps))))
     loss_fn = nn.CrossEntropyLoss(ignore_index=-100)
     loader = DataLoader(Shards("train", table, args.batch, 1, args.real_weight, args.hard_frac, args.hard_embed_frac,
-                               args.jobs_frac), batch_size=None,
+                               args.jobs_frac, args.prefix_frac), batch_size=None,
                         num_workers=args.workers, prefetch_factor=4, persistent_workers=True)
     log = open(os.path.join(out, "log.jsonl"), "a")
     best, running, t0 = -1, 0.0, time.time()
