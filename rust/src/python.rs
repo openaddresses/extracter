@@ -179,11 +179,32 @@ fn _missing_model_message(path: &str, err: &str) -> String {
     crate::compat::missing_model_message(std::path::Path::new(path), err)
 }
 
+/// Expand abbreviations in parsed street and unit values: `components` is [(label, value)];
+/// returns [(label, value, normalized)]. `lang` (a code or a list of codes) or `country` (ISO
+/// code) picks the dictionaries; a two-letter country component is used if neither is given,
+/// else the language is guessed from the words.
+#[pyfunction]
+#[pyo3(signature = (components, lang=None, country=None))]
+fn normalize(components: Vec<(String, String)>, lang: Option<Bound<'_, PyAny>>, country: Option<&str>)
+    -> PyResult<Vec<(String, String, String)>> {
+    let langs: Option<Vec<String>> = match lang {
+        None => None,
+        Some(l) => Some(match l.extract::<String>() {
+            Ok(one) => vec![one],
+            Err(_) => l.extract::<Vec<String>>()?,
+        }),
+    };
+    let refs: Vec<(&str, &str)> = components.iter().map(|(a, b)| (a.as_str(), b.as_str())).collect();
+    let out = crate::normalize::normalize(&refs, langs.as_deref(), country);
+    Ok(components.into_iter().zip(out).map(|((l, v), n)| (l, v, n)).collect())
+}
+
 #[pymodule]
 fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_class::<PyParser>()?;
     m.add_function(wrap_pyfunction!(_to_libpostal, m)?)?;
     m.add_function(wrap_pyfunction!(default_model_path, m)?)?;
+    m.add_function(wrap_pyfunction!(normalize, m)?)?;
     m.add_function(wrap_pyfunction!(_missing_model_message, m)?)?;
     Ok(())
 }

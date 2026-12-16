@@ -1,0 +1,3916 @@
+s	af	blvd	boulevard
+s	af	dk	dijk
+s	af	dwstr	dwarsstraat
+s	af	dwwg	dwarsweg
+s	af	h	hof
+s	af	kd	kade
+s	af	l	lange
+s	af	ln	laan
+s	af	pk	park
+s	af	pln	plein
+s	af	plnts	plantsoen
+s	af	sngl	singel
+s	af	str	straat
+s	af	stwg	steenweg
+s	af	verl	verlengde
+s	af	wg	weg
+d	af	n	noord
+d	af	no	noordoos
+d	af	nw	noordwes
+d	af	o	oos
+d	af	s	suid
+d	af	so	suidoos
+d	af	sw	suidwest
+d	af	w	west
+n	af	st	sint
+k	af	ln	laan
+k	af	mkt	markt
+k	af	pln	plein
+k	af	sngl	singel
+k	af	stwg	steenweg
+k	af	verl	verlengde
+k	af	vlt	vliet
+k	af	wg	weg
+a	af	h
+a	af	k
+a	af	l
+a	af	n
+a	af	o
+a	af	s
+a	af	v
+a	af	w
+s	ast	camin	camín
+s	ast	paseu	paséu
+a	ast	s
+s	az	bul	bulvar
+s	az	cixilmaz	çıxılmaz
+s	az	kecid	keçid
+s	az	kuce	küçə
+s	az	kucesi	küçəsi
+s	az	pr	prospekt
+s	az	prosp	prospekt
+s	az	sahe	sahə
+s	az	sose	şose
+s	az	sosesi	şosesi
+s	az	uzuk	üzük
+s	az	xett	xətt
+d	az	cenub	cənub
+d	az	cenub-qerb	cənub-qərb
+d	az	cenub-serq	cənub-şərq
+d	az	cenubqerb	cənub-qərb
+d	az	cenubserq	cənub-şərq
+d	az	cənubqərb	cənub-qərb
+d	az	cənubşərq	cənub-şərq
+d	az	qerb	qərb
+d	az	serq	şərq
+d	az	simal	şimal
+d	az	simal-qerb	şimal-qərb
+d	az	simal-serq	şimal-şərq
+d	az	simalqerb	şimal-qərb
+d	az	simalserq	şimal-şərq
+d	az	şimalqərb	şimal-qərb
+d	az	şimalşərq	şimal-şərq
+s	be	al	alieja
+s	be	bul	bulvar
+s	be	bulv	bulvar
+s	be	dar	daroha
+s	be	kalcavaja	kaĺcavaja
+s	be	lin	linija
+s	be	nab	nabiarežnaja
+s	be	pl	plošča
+s	be	plosca	plošča
+s	be	pr	prajezd
+s	be	prasp	praspiekt
+s	be	s	šaša
+s	be	sasa	šaša
+s	be	sasejnaja	šašejnaja
+s	be	tup	tupik
+s	be	vul	vulica
+s	be	zav	zavulak
+s	be	ал	алея
+s	be	бул	бульвар
+s	be	бульв	бульвар
+s	be	вул	вуліца
+s	be	дар	дарога
+s	be	зав	завулак
+s	be	лін	лінія
+s	be	наб	набярэжная
+s	be	пл	плошча
+s	be	пр	праезд
+s	be	прасп	праспект
+s	be	туп	тупік
+s	be	ш	шаша
+d	be	padniovy	paŭdniovy
+d	be	paudniovaja	paŭdniovaja
+d	be	paudnyevaya	paŭdnyëvaya
+d	be	paudnyevy	paŭdnyëvy
+d	be	paunochnaya	paŭnochnaya
+d	be	paunochny	paŭnochny
+d	be	pounac	poŭnač
+d	be	pounach	poŭnačh
+d	be	uschod	ŭschod
+d	be	uschodniaj	ŭschodniaj
+d	be	uskhod	ŭskhod
+d	be	усход	ўсход
+u	be	kv	kvatera
+u	be	кв	кватэра
+a	be	d
+a	be	h
+a	be	k
+a	be	s
+a	be	г
+a	be	д
+a	be	к
+a	be	ш
+s	bg	bul	bulevard
+s	bg	pl	ploshtad
+s	bg	ul	ulitsa
+s	bg	бул	булевард
+s	bg	пл	площад
+s	bg	ул	улица
+u	bg	ap	apartament
+u	bg	apt	apartament
+u	bg	et	etazh
+u	bg	of	ofis
+u	bg	ап	апартамент
+u	bg	апт	апартамент
+u	bg	оф	офис
+u	bg	эт	этаж
+a	bg	s
+a	bg	с
+s	br	aleziou	alezioù
+s	br	hentbras	hent-bras
+s	br	hentdall	hent-dall
+s	br	hentdon	hent-don
+s	br	hentou	hentoù
+s	br	henttro	hent-tro
+s	br	ker	kêr
+s	br	kerig	kêrig
+s	br	kroashent	kroas-hent
+s	br	kroashenttro	kroashent-tro
+s	br	kroasnenttro	kroasnent-tro
+s	br	kroazhenttro	kroazhent-tro
+s	br	ruiou	ruioù
+s	br	straedou	straedoù
+s	bs	al	aleja
+s	bs	av	avenija
+s	bs	bul	bulevar
+s	bs	c	cesta
+s	bs	setaliste	šetalište
+s	bs	ul	ulica
+d	bs	i	istok
+d	bs	j	jug
+d	bs	s	sjever
+d	bs	z	zapad
+u	bs	ap	apartman
+u	bs	apt	apartman
+a	bs	c
+a	bs	i
+a	bs	j
+a	bs	s
+a	bs	z
+s	ca	auto	autopista
+s	ca	autop	autopista
+s	ca	autov	autovia
+s	ca	av	avinguda
+s	ca	avd	avinguda
+s	ca	avda	avinguda
+s	ca	avgda	avinguda
+s	ca	cami	camí
+s	ca	carr	carrer
+s	ca	carra	carrera
+s	ca	carrero	carreró
+s	ca	carro	carreró
+s	ca	cint	cinturó
+s	ca	cinturo	cinturó
+s	ca	cra	carrera
+s	ca	cro	carreró
+s	ca	cró	carreró
+s	ca	ctra	carretera
+s	ca	diag	diagonal
+s	ca	drec	drecera
+s	ca	entr	entrada
+s	ca	gv	gran vía
+s	ca	passadis	passadís
+s	ca	pca	plaça
+s	ca	pdis	passadís
+s	ca	pdís	passadís
+s	ca	pg	passeig
+s	ca	pl	plaça
+s	ca	placa	plaça
+s	ca	plc	plaça
+s	ca	plç	plaça
+s	ca	ptal	portal
+s	ca	ptge	passatge
+s	ca	pça	plaça
+s	ca	rbla	rambla
+s	ca	rda	ronda
+s	ca	rtda	rotonda
+s	ca	sort	sortida
+s	ca	trav	travessera
+s	ca	trv	travessia
+s	ca	trval	transversal
+s	ca	trvsal	transversal
+s	ca	v	via
+d	ca	e	est
+d	ca	n	nord
+d	ca	ne	nordest
+d	ca	no	nordoest
+d	ca	nort	nord
+d	ca	o	oest
+d	ca	s	sud
+d	ca	se	sudest
+d	ca	so	sudoest
+u	ca	apmt	apartament
+u	ca	hab	habitació
+u	ca	habitacio	habitació
+u	ca	lt	lot
+u	ca	of	oficina
+u	ca	parc	parcel·la
+u	ca	parcella	parcel·la
+u	ca	pl	planta
+u	ca	pta	porta
+u	ca	un	unitat
+n	ca	sta	santa
+n	ca	stª	santa
+a	ca	&
+a	ca	b
+a	ca	d
+a	ca	e
+a	ca	h
+a	ca	n
+a	ca	o
+a	ca	s
+a	ca	v
+s	cs	nabr	nábřeží
+s	cs	nabrezi	nábřeží
+s	cs	nam	náměstí
+s	cs	namesti	náměstí
+s	cs	nábř	nábřeží
+s	cs	nám	náměstí
+s	cs	pricna	příčná
+s	cs	tr	třída
+s	cs	trida	třída
+s	cs	tř	třída
+s	cs	u	ulice
+s	cs	ul	ulice
+s	cs	ulicka	ulička
+d	cs	j	jih
+d	cs	s	sever
+d	cs	v	východ
+d	cs	vychod	východ
+d	cs	z	západ
+d	cs	zapad	západ
+u	cs	apartman	apartmán
+u	cs	apt	apartmán
+u	cs	etaz	etáž
+u	cs	kancelar	kancelář
+u	cs	np	nadzemní podlaží
+u	cs	pok	pokoj
+a	cs	&
+a	cs	c
+a	cs	j
+a	cs	s
+a	cs	v
+a	cs	z
+s	cy	lon	lôn
+s	cy	rhodfar	rhodfa'r
+s	cy	sgwar	sgwâr
+d	cy	dde	de
+d	cy	ddwyrain	dwyrain
+d	cy	ogledd	gogledd
+d	cy	orllewin	gorllewin
+s	da	alle	allé
+s	da	anlaeg	anlæg
+s	da	hoj	høj
+s	da	hojen	højen
+s	da	kaer	kær
+s	da	kraenten	krænten
+s	da	laengen	længen
+s	da	straede	stræde
+s	da	v	vej
+s	da	vaenge	vænge
+d	da	c	centrum
+d	da	n	nord
+d	da	ndr	nordre
+d	da	nv	nordvest
+d	da	nø	nordøst
+d	da	o	øst
+d	da	ost	øst
+d	da	ostre	østre
+d	da	s	syd
+d	da	sdr	søndre
+d	da	sondre	søndre
+d	da	sv	sydvest
+d	da	sø	sydøst
+d	da	v	vest
+d	da	ø	øst
+u	da	et	etage
+u	da	etg	etage
+u	da	lejl	lejlighed
+n	da	skt	sankt
+n	da	st	sankt
+k	da	straede	stræde
+k	da	vaenge	vænge
+a	da	&
+a	da	c
+a	da	n
+a	da	o
+a	da	s
+a	da	v
+a	da	ø
+s	de	a	allee
+s	de	al	allee
+s	de	bd	boulevard
+s	de	bf	bahnhof
+s	de	bhf	bahnhof
+s	de	br	brücke
+s	de	brucke	brücke
+s	de	bruecke	brücke
+s	de	buehl	bühl
+s	de	buhl	bühl
+s	de	ch	chaussee
+s	de	d	damm
+s	de	fh	forsthaus
+s	de	g	gasse
+s	de	gr	graben
+s	de	grosse	große
+s	de	grosser	großser
+s	de	grosses	großes
+s	de	h	hof
+s	de	k	kamp
+s	de	ob	obere
+s	de	pl	platz
+s	de	qu	quelle
+s	de	rww	rundwanderweg
+s	de	sdlg	siedlung
+s	de	stg	stiege
+s	de	str	straße
+s	de	strasse	straße
+s	de	u	untere
+s	de	w	weg
+s	de	ws	wiese
+d	de	n	nord
+d	de	no	nordost
+d	de	noerdlich	nördlich
+d	de	noerdliche	nördliche
+d	de	noerdlicher	nördlicher
+d	de	noerdliches	nördliches
+d	de	nordl	nördlich
+d	de	nordlich	nördlich
+d	de	nordliche	nördliche
+d	de	nordlicher	nördlicher
+d	de	nordliches	nördliches
+d	de	nordoestlich	nordöstlich
+d	de	nordostlich	nordöstlich
+d	de	nw	nordwest
+d	de	nördl	nördlich
+d	de	o	ost
+d	de	oestlich	östlich
+d	de	oestliche	östliche
+d	de	oestlicher	östlicher
+d	de	oestliches	östliches
+d	de	ostl	östlich
+d	de	ostlich	östlich
+d	de	ostliche	östliche
+d	de	ostlicher	östlicher
+d	de	ostliches	östliches
+d	de	s	süd
+d	de	so	südost
+d	de	sud	süd
+d	de	suden	süden
+d	de	sudl	südlich
+d	de	sudlich	südlich
+d	de	sudliche	südliche
+d	de	sudlicher	südlicher
+d	de	sudliches	südliches
+d	de	sudost	südost
+d	de	sudosten	südosten
+d	de	sudostlich	südöstlich
+d	de	sudostliche	südöstliche
+d	de	sudostlicher	südöstlicher
+d	de	sudostliches	südöstliches
+d	de	sudwest	südwest
+d	de	sudwesten	südwesten
+d	de	sudwestlich	südwestlich
+d	de	sudwestliche	südwestliche
+d	de	sudwestlicher	südwestlicher
+d	de	sudwestliches	südwestliches
+d	de	sued	süd
+d	de	sueden	süden
+d	de	suedlich	südlich
+d	de	suedliche	südliche
+d	de	suedlicher	südlicher
+d	de	suedliches	südliches
+d	de	suedoestlich	südöstlich
+d	de	suedoestliche	südöstliche
+d	de	suedoestlicher	südöstlicher
+d	de	suedoestliches	südöstliches
+d	de	suedost	südost
+d	de	suedosten	südosten
+d	de	suedwest	südwest
+d	de	suedwesten	südwesten
+d	de	suedwestlich	südwestlich
+d	de	suedwestliche	südwestliche
+d	de	suedwestlicher	südwestlicher
+d	de	suedwestliches	südwestliches
+d	de	sw	südwest
+d	de	südl	südlich
+d	de	w	west
+d	de	westl	westlich
+d	de	östl	östlich
+u	de	app	appartement
+u	de	apt	appartement
+u	de	buero	büro
+u	de	buro	büro
+u	de	og	obergeschoss
+u	de	whg	wohnung
+u	de	zi	zimmer
+n	de	skt	sankt
+n	de	st	sankt
+k	de	bgm	burgermeister
+k	de	br	brücke
+k	de	brucke	brücke
+k	de	bruecke	brücke
+k	de	kz	kreuz
+k	de	mkt	markt
+k	de	pl	platz
+k	de	qu	quelle
+k	de	rww	rundwanderweg
+k	de	sdlg	siedlung
+k	de	stg	stiege
+k	de	str	straße
+k	de	strasse	straße
+k	de	ws	wiese
+a	de	&
+a	de	a
+a	de	b
+a	de	ch
+a	de	d
+a	de	g
+a	de	h
+a	de	i
+a	de	k
+a	de	l
+a	de	n
+a	de	o
+a	de	r
+a	de	s
+a	de	u
+a	de	v
+a	de	w
+a	de	z
+s	el	l	leofóros
+s	el	leof	leofóros
+s	el	leoforos	leofóros
+s	el	odhos	odós
+s	el	odos	odós
+s	el	pl	plateía
+s	el	plateia	plateía
+s	el	λ	λεωφόρος
+s	el	λεωφ	λεωφόρος
+s	el	λεωφορος	λεωφόρος
+s	el	πλ	πλατεία
+s	el	πλατεια	πλατεία
+u	el	diamerisma	diamérisma
+u	el	domatio	domátio
+u	el	grafeiou	grafeíou
+u	el	orofos	órofos
+u	el	γραφειου	γραφείου
+u	el	διαμερισμα	διαμέρισμα
+u	el	δωματιο	δωμάτιο
+u	el	οροφος	όροφος
+a	el	el
+s	en	abby	abbey
+s	en	acc	access
+s	en	accs	access
+s	en	acrs	acres
+s	en	al	alley
+s	en	alee	alley
+s	en	allwy	alleyway
+s	en	ally	alley
+s	en	allyway	alleyway
+s	en	alwy	alleyway
+s	en	aly	alley
+s	en	ambl	amble
+s	en	ancg	anchorage
+s	en	anx	annex
+s	en	apch	approach
+s	en	app	approach
+s	en	appartments	apartments
+s	en	appr	approach
+s	en	apts	apartments
+s	en	arc	arcade
+s	en	art	artery
+s	en	artl	arterial
+s	en	arty	artery
+s	en	aut	autoroute
+s	en	av	avenue
+s	en	ave	avenue
+s	en	aven	avenue
+s	en	avens	avenues
+s	en	avenu	avenue
+s	en	avenus	avenues
+s	en	aves	avenues
+s	en	avn	avenue
+s	en	avns	avenues
+s	en	avnu	avenue
+s	en	avnue	avenue
+s	en	avnues	avenues
+s	en	avnus	avenues
+s	en	avs	avenues
+s	en	baech	beach
+s	en	basn	basin
+s	en	bayoo	bayou
+s	en	bch	beach
+s	en	bd	boulevard
+s	en	bde	boulevard
+s	en	bdge	bridge
+s	en	bdwy	broadway
+s	en	bdy	boundary
+s	en	beech	beach
+s	en	bg	burg
+s	en	bk	back
+s	en	bl	boulevard
+s	en	blck	block
+s	en	blf	bluff
+s	en	blfs	bluff
+s	en	blk	block
+s	en	blt	belt
+s	en	bluf	bluff
+s	en	bluffs	bluff
+s	en	blv	boulevard
+s	en	blvd	boulevard
+s	en	blvde	boulevard
+s	en	blvrd	boulevard
+s	en	bnd	bend
+s	en	bnk	bank
+s	en	bot	bottom
+s	en	bottm	bottom
+s	en	bottms	bottoms
+s	en	boul	boulevard
+s	en	boulavard	boulevard
+s	en	boulevarde	boulevard
+s	en	boulv	boulevard
+s	en	bps	bypass
+s	en	br	brace
+s	en	brce	brace
+s	en	brch	branch
+s	en	brdg	bridge
+s	en	brdway	broadway
+s	en	brg	bridge
+s	en	brgs	burgs
+s	en	bri	bridge
+s	en	brk	break
+s	en	brks	brooks
+s	en	brnch	branch
+s	en	brw	brow
+s	en	bsn	basin
+s	en	bte	butte
+s	en	btm	bottom
+s	en	btms	bottoms
+s	en	btte	butte
+s	en	bttm	bottom
+s	en	bttms	bottoms
+s	en	burw	burrow
+s	en	bvd	boulevard
+s	en	bway	broadway
+s	en	bwk	boardwalk
+s	en	bwlk	boardwalk
+s	en	bwy	broadway
+s	en	by	bay
+s	en	byp	bypass
+s	en	bypa	bypass
+s	en	byps	bypass
+s	en	byu	bayou
+s	en	bywy	byway
+s	en	c	center
+s	en	caus	causeway
+s	en	cause	causeway
+s	en	causewy	causeway
+s	en	cct	circuit
+s	en	cds	cul de sac
+s	en	ce	cove
+s	en	cen	center
+s	en	centre	center
+s	en	cetr	center
+s	en	cft	croft
+s	en	ch	chase
+s	en	chas	chase
+s	en	chgwy	county highway
+s	en	chi	county highway
+s	en	chw	county highway
+s	en	chway	county highway
+s	en	chwy	county highway
+s	en	ci	circuit
+s	en	cir	circle
+s	en	circ	circuit
+s	en	circel	circle
+s	en	circt	circuit
+s	en	cirlce	circle
+s	en	cirs	circles
+s	en	cirt	circuit
+s	en	cl	close
+s	en	clde	colonnade
+s	en	clf	cliff
+s	en	clfs	cliffs
+s	en	clm	claim
+s	en	clnde	colonnade
+s	en	clr	cluster
+s	en	cls	close
+s	en	clse	close
+s	en	clstr	cluster
+s	en	clt	circlet
+s	en	cm	common
+s	en	cmmn	common
+s	en	cmmns	commons
+s	en	cmn	common
+s	en	cmns	commons
+s	en	cnc	concourse
+s	en	cncd	concord
+s	en	cncrd	concord
+s	en	cnctr	connector
+s	en	cnr	corner
+s	en	cnrs	corners
+s	en	cntn	connection
+s	en	cntr	center
+s	en	cnwy	centreway
+s	en	cnyn	canyon
+s	en	cohgwy	county highway
+s	en	cohi	county highway
+s	en	cohw	county highway
+s	en	cohway	county highway
+s	en	cohwy	county highway
+s	en	com	common
+s	en	comm	common
+s	en	comms	commons
+s	en	con	concourse
+s	en	conc	concession
+s	en	concs	concourse
+s	en	concse	concourse
+s	en	conr	connector
+s	en	cor	corner
+s	en	cord	county road
+s	en	cors	corners
+s	en	cort	county route
+s	en	corte	county route
+s	en	cov	cove
+s	en	cowy	crossway
+s	en	cp	camp
+s	en	cpe	cape
+s	en	cps	copse
+s	en	cr	county road
+s	en	crc	circus
+s	en	crcs	circus
+s	en	crct	circuit
+s	en	crd	county road
+s	en	crecent	crescent
+s	en	cres	crescent
+s	en	crf	crief
+s	en	crk	creek
+s	en	crn	corner
+s	en	crns	corners
+s	en	crs	crescent
+s	en	crse	course
+s	en	crsg	crossing
+s	en	crss	cross
+s	en	crst	crest
+s	en	crt	county route
+s	en	crte	county route
+s	en	crts	courts
+s	en	crv	curve
+s	en	crve	curve
+s	en	crwy	crossway
+s	en	cs	cross
+s	en	csac	cul de sac
+s	en	cseo	corseo
+s	en	csg	crossing
+s	en	cso	corso
+s	en	cst	crest
+s	en	csway	causeway
+s	en	cswy	causeway
+s	en	ct	court
+s	en	ctg	cutting
+s	en	ctr	center
+s	en	ctrs	centers
+s	en	cts	courts
+s	en	cttg	cutting
+s	en	ctyd	courtyard
+s	en	ctyhgwy	county highway
+s	en	ctyhi	county highway
+s	en	ctyhw	county highway
+s	en	ctyhway	county highway
+s	en	ctyhwy	county highway
+s	en	ctyr	county road
+s	en	ctyrd	county road
+s	en	ctyrt	county route
+s	en	ctyrte	county route
+s	en	cul-de-sac	cul de sac
+s	en	culdesac	cul de sac
+s	en	curv	curve
+s	en	cusac	cul de sac
+s	en	cutt	cutting
+s	en	cuwy	cruiseway
+s	en	cv	cove
+s	en	cvan	caravan
+s	en	cve	curve
+s	en	cvn	caravan
+s	en	cway	causeway
+s	en	cxn	connection
+s	en	cyd	courtyard
+s	en	cyn	canyon
+s	en	d	drive
+s	en	devn	deviation
+s	en	div	divide
+s	en	divers	diversion
+s	en	dle	dale
+s	en	dn	down
+s	en	dns	downs
+s	en	dr	drive
+s	en	drov	drove
+s	en	drv	drive
+s	en	drvwy	driveway
+s	en	drwy	driveway
+s	en	dstr	distributor
+s	en	dv	drive
+s	en	dve	drive
+s	en	dvwy	driveway
+s	en	dway	driveway
+s	en	dwns	downs
+s	en	dwy	driveway
+s	en	edg	edge
+s	en	elb	elbow
+s	en	ent	entrance
+s	en	entr	entrance
+s	en	esmt	easement
+s	en	esp	esplanade
+s	en	espl	esplanade
+s	en	est	estate
+s	en	ests	estates
+s	en	ex	extension
+s	en	exp	expressway
+s	en	expway	expressway
+s	en	expwy	expressway
+s	en	expy	expressway
+s	en	ext	extension
+s	en	exten	extension
+s	en	extn	extension
+s	en	exts	extensions
+s	en	exwy	expressway
+s	en	farm-to-market	farm to market
+s	en	fawy	fairway
+s	en	fd	field
+s	en	fds	fields
+s	en	fit	firetrail
+s	en	fitr	firetrail
+s	en	fl	fall
+s	en	fld	field
+s	en	flds	fields
+s	en	fline	fireline
+s	en	flne	fireline
+s	en	fls	falls
+s	en	flt	flat
+s	en	flts	flats
+s	en	fm	farm to market
+s	en	fmtn	formation
+s	en	folw	follow
+s	en	form	formation
+s	en	fr	frontage
+s	en	frd	ford
+s	en	frm	farm
+s	en	frms	farms
+s	en	frnt	front
+s	en	frtg	frontage
+s	en	frwy	freeway
+s	en	fry	ferry
+s	en	fshr	foreshore
+s	en	ftrk	firetrack
+s	en	ftwy	footway
+s	en	fw	freeway
+s	en	fway	freeway
+s	en	fwy	freeway
+s	en	fy	fairway
+s	en	ga	gate
+s	en	gbd	grand boulevard
+s	en	gdbd	grand boulevard
+s	en	gdn	garden
+s	en	gdns	gardens
+s	en	gl	glade
+s	en	glch	gulch
+s	en	gld	glade
+s	en	glde	glade
+s	en	gln	glen
+s	en	gly	gully
+s	en	gn	green
+s	en	gp	gap
+s	en	gr	grove
+s	en	gra	grange
+s	en	grbd	grand boulevard
+s	en	grd	garden
+s	en	grdbd	grand boulevard
+s	en	grdn	garden
+s	en	grdns	gardens
+s	en	grds	gardens
+s	en	gren	green
+s	en	grn	green
+s	en	grnd	ground
+s	en	grnds	grounds
+s	en	gro	grove
+s	en	grv	grove
+s	en	grve	grove
+s	en	grwy	greenway
+s	en	gte	gate
+s	en	gtes	gates
+s	en	gtway	gateway
+s	en	gtwy	gateway
+s	en	gway	gateway
+s	en	gwy	gateway
+s	en	harbour	harbor
+s	en	havn	haven
+s	en	hbr	harbor
+s	en	hbrs	harbors
+s	en	hd	head
+s	en	hds	heads
+s	en	heth	heath
+s	en	hghlds	highlands
+s	en	hghts	heights
+s	en	hglds	highlands
+s	en	hgths	heights
+s	en	hgts	heights
+s	en	hgwy	highway
+s	en	hi	highway
+s	en	hieghts	heights
+s	en	hils	hills
+s	en	hird	highroad
+s	en	hl	hill
+s	en	hlds	highlands
+s	en	hllw	hollow
+s	en	hls	hills
+s	en	hngr	hanger
+s	en	holw	hollow
+s	en	hrbr	harbor
+s	en	hrd	highroad
+s	en	ht	heights
+s	en	hth	heath
+s	en	hts	heights
+s	en	hvn	haven
+s	en	hw	highway
+s	en	hway	highway
+s	en	hwy	highway
+s	en	hwye	highway
+s	en	hywy	highway
+s	en	i	interstate
+s	en	id	island
+s	en	ids	islands
+s	en	ih	interstate
+s	en	imp	impasse
+s	en	inlt	inlet
+s	en	intchg	interchange
+s	en	intg	interchange
+s	en	intn	intersection
+s	en	intsctn	intersection
+s	en	is	island
+s	en	isl	island
+s	en	isld	island
+s	en	islds	islands
+s	en	iss	islands
+s	en	j	junction
+s	en	jct	junction
+s	en	jctn	junction
+s	en	jcts	junctions
+s	en	jnc	junction
+s	en	jnct	junction
+s	en	jtn	junction
+s	en	junct	junction
+s	en	knl	knoll
+s	en	knls	knolls
+s	en	knol	knoll
+s	en	ky	key
+s	en	kys	keys
+s	en	l	lane
+s	en	la	lane
+s	en	ladr	ladder
+s	en	lagn	lagoon
+s	en	lagon	lagoon
+s	en	landng	landing
+s	en	ldg	landing
+s	en	lf	loaf
+s	en	lgn	lagoon
+s	en	lgt	light
+s	en	lit	little
+s	en	litl	little
+s	en	littl	little
+s	en	lk	link
+s	en	lkt	lookout
+s	en	lmts	limits
+s	en	ln	lane
+s	en	lndg	landing
+s	en	lnk	link
+s	en	lnwy	laneway
+s	en	lp	loop
+s	en	lps	loops
+s	en	lt	light
+s	en	ltl	little
+s	en	lttl	little
+s	en	lynn	lynne
+s	en	md	mead
+s	en	mdr	meander
+s	en	mdw	meadow
+s	en	mdws	meadows
+s	en	mead	meadows
+s	en	mi	mile
+s	en	ml	mall
+s	en	mls	mills
+s	en	mndr	meander
+s	en	mnr	manor
+s	en	mr	meander
+s	en	mt	mount
+s	en	mtwy	motorway
+s	en	mw	mew
+s	en	mway	motorway
+s	en	mws	mews
+s	en	mwy	motorway
+s	en	nbr	number
+s	en	nk	nook
+s	en	nmbr	number
+s	en	no	number
+s	en	nr	number
+s	en	num	number
+s	en	nvs	neaves
+s	en	opas	overpass
+s	en	otlk	outlook
+s	en	otlt	outlet
+s	en	out	outlook
+s	en	ovlk	overlook
+s	en	ovrb	overbridge
+s	en	padk	paddock
+s	en	pard	parade
+s	en	parkland	parklands
+s	en	parkwy	parkway
+s	en	pasg	passage
+s	en	pass	passage
+s	en	pckt	pocket
+s	en	pde	parade
+s	en	phwy	pathway
+s	en	piaz	piazza
+s	en	piont	point
+s	en	pk	park
+s	en	pke	pike
+s	en	pkld	parklands
+s	en	pklds	parklands
+s	en	pkt	pocket
+s	en	pkw	parkway
+s	en	pkway	parkway
+s	en	pkwy	parkway
+s	en	pkwys	parkways
+s	en	pky	parkway
+s	en	pl	place
+s	en	pla	place
+s	en	plac	place
+s	en	plat	plateau
+s	en	plc	place
+s	en	plms	palms
+s	en	pln	plain
+s	en	plns	plains
+s	en	pls	plains
+s	en	plt	plateau
+s	en	plz	plaza
+s	en	plza	plaza
+s	en	pn	pine
+s	en	pne	pine
+s	en	pnes	pines
+s	en	pns	pines
+s	en	pnt	point
+s	en	pnte	pointe
+s	en	pokt	pocket
+s	en	pr	prarie
+s	en	prd	parade
+s	en	prde	parade
+s	en	prk	park
+s	en	prkw	parkway
+s	en	prkway	parkway
+s	en	prkwy	parkway
+s	en	prm	promenade
+s	en	prom	promenade
+s	en	prrs	priors
+s	en	prt	part
+s	en	prts	ports
+s	en	ps	pass
+s	en	psge	passage
+s	en	psla	peninsula
+s	en	pt	point
+s	en	pte	pointe
+s	en	pth	path
+s	en	pthway	pathway
+s	en	pthwy	pathway
+s	en	ptway	pathway
+s	en	ptwy	pathway
+s	en	pur	pursuit
+s	en	pvt	private
+s	en	pway	pathway
+s	en	pwy	parkway
+s	en	pz	plaza
+s	en	pzza	piazza
+s	en	qd	quad
+s	en	qdgl	quadrangle
+s	en	qdrt	quadrant
+s	en	quy	quay
+s	en	quys	quays
+s	en	qy	quay
+s	en	qys	quays
+s	en	r	road
+s	en	ra	ramble
+s	en	radl	radial
+s	en	ran	ranae
+s	en	rang	range
+s	en	raod	road
+s	en	raods	roads
+s	en	rch	reach
+s	en	rd	road
+s	en	rdg	ridge
+s	en	rdge	ridge
+s	en	rdgs	ridges
+s	en	rdgwy	ridgeway
+s	en	rds	roads
+s	en	rdsd	roadside
+s	en	rdw	roadway
+s	en	rdwy	roadway
+s	en	rdy	roadway
+s	en	res	reserve
+s	en	resrv	reserve
+s	en	resv	reserve
+s	en	rgwy	ridgeway
+s	en	ri	rise
+s	en	rightofway	right of way
+s	en	rks	rocks
+s	en	rmbl	ramble
+s	en	rmp	ramp
+s	en	rn	run
+s	en	rnch	ranch
+s	en	rnd	round
+s	en	rnde	ronde
+s	en	rng	range
+s	en	rnge	range
+s	en	ro	road
+s	en	roa	road
+s	en	rofw	right of way
+s	en	row	right of way
+s	en	rowy	right of way
+s	en	rpd	rapid
+s	en	rpds	rapids
+s	en	rr	range road
+s	en	rsbl	rosebowl
+s	en	rserv	reserve
+s	en	rserve	reserve
+s	en	rsrv	reserve
+s	en	rsrve	reserve
+s	en	rst	rest
+s	en	rt	retreat
+s	en	rte	route
+s	en	rtn	return
+s	en	rtt	retreat
+s	en	rty	rotary
+s	en	rvra	riviera
+s	en	rvwy	riverway
+s	en	rw	row
+s	en	sbwy	subway
+s	en	sdg	siding
+s	en	sdng	siding
+s	en	sh	state highway
+s	en	shgwy	state highway
+s	en	shi	state highway
+s	en	shighway	state highway
+s	en	shl	shoal
+s	en	shls	shoals
+s	en	shnt	shunt
+s	en	shor	shore
+s	en	shors	shores
+s	en	shr	shore
+s	en	shrs	shores
+s	en	shun	shunt
+s	en	shw	state highway
+s	en	shway	state highway
+s	en	shwy	state highway
+s	en	skwy	skyway
+s	en	slp	slope
+s	en	slpe	slope
+s	en	smt	summit
+s	en	snd	sound
+s	en	spc	space
+s	en	spg	spring
+s	en	spgs	springs
+s	en	spns	springs
+s	en	spr	spur
+s	en	sprn	spring
+s	en	sprng	spring
+s	en	sprngs	springs
+s	en	sq	square
+s	en	sqr	square
+s	en	sqs	squares
+s	en	sr	state road
+s	en	srd	state road
+s	en	sroad	state road
+s	en	sroute	state route
+s	en	srt	state route
+s	en	srte	state route
+s	en	st	street
+s	en	statehighway	state highway
+s	en	staterd	state road
+s	en	stateroad	state road
+s	en	stateroute	state route
+s	en	statert	state route
+s	en	sth	state highway
+s	en	sthgwy	state highway
+s	en	sthi	state highway
+s	en	sthighway	state highway
+s	en	sthw	state highway
+s	en	sthway	state highway
+s	en	sthwy	state highway
+s	en	stps	steps
+s	en	stra	strand
+s	en	strav	stravenue
+s	en	strd	state road
+s	en	strds	strands
+s	en	stre	street
+s	en	stree	street
+s	en	strnd	strand
+s	en	strnds	strands
+s	en	stroad	state road
+s	en	stroute	state route
+s	en	strp	strip
+s	en	strs	stairs
+s	en	strt	state route
+s	en	strte	state route
+s	en	strway	stairway
+s	en	strwy	stairway
+s	en	sts	streets
+s	en	stwy	stairway
+s	en	subdiv	subdivision
+s	en	sumt	summit
+s	en	svcwy	serviceway
+s	en	svrd	service road
+s	en	svwy	serviceway
+s	en	swy	serviceway
+s	en	tce	terrace
+s	en	ter	terrace
+s	en	terace	terrace
+s	en	terr	terrace
+s	en	terrac	terrace
+s	en	terrasse	terrace
+s	en	th	township highway
+s	en	thfr	thoroughfare
+s	en	thgwy	township highway
+s	en	thi	township highway
+s	en	thick	thicket
+s	en	thor	thoroughfare
+s	en	thro	throughway
+s	en	throughfare	thoroughfare
+s	en	thru	throughway
+s	en	thruway	throughway
+s	en	thw	township highway
+s	en	thway	township highway
+s	en	thwy	thoroughway
+s	en	tkwy	trunkway
+s	en	tline	townline
+s	en	tlwy	tollway
+s	en	tmwy	tramway
+s	en	tn	tarn
+s	en	tpk	turnpike
+s	en	tpke	turnpike
+s	en	tr	terrace
+s	en	trak	track
+s	en	trc	trace
+s	en	trce	trace
+s	en	trd	township road
+s	en	trfy	trafficway
+s	en	tri	triangle
+s	en	trk	track
+s	en	trktrl	truck trail
+s	en	trl	trail
+s	en	trlr	trailer
+s	en	trn	turn
+s	en	trnabt	turnabout
+s	en	trs	trees
+s	en	trt	township route
+s	en	trte	township route
+s	en	trwy	throughway
+s	en	tshph	township highway
+s	en	tshphgwy	township highway
+s	en	tshphi	township highway
+s	en	tshphw	township highway
+s	en	tshphway	township highway
+s	en	tshphwy	township highway
+s	en	tshpr	township road
+s	en	tshprd	township road
+s	en	tshprt	township route
+s	en	tshprte	township route
+s	en	tsse	terrace
+s	en	tun	tunnel
+s	en	tunl	tunnel
+s	en	twph	township highway
+s	en	twphgwy	township highway
+s	en	twphi	township highway
+s	en	twphw	township highway
+s	en	twphway	township highway
+s	en	twphwy	township highway
+s	en	twpr	township road
+s	en	twprd	township road
+s	en	twprt	township route
+s	en	twprte	township route
+s	en	twr	tower
+s	en	twrs	towers
+s	en	twy	tollway
+s	en	un	union
+s	en	uns	unions
+s	en	upas	underpass
+s	en	upass	underpass
+s	en	ups	underpass
+s	en	va	vale
+s	en	vdct	viaduct
+s	en	via	viaduct
+s	en	viad	viaduct
+s	en	viadct	viaduct
+s	en	vis	vista
+s	en	vl	vale
+s	en	vla	villa
+s	en	vlas	villas
+s	en	vlge	village
+s	en	vlly	valley
+s	en	vllys	valleys
+s	en	vly	valley
+s	en	vlys	valleys
+s	en	vst	vista
+s	en	vsta	vista
+s	en	vw	view
+s	en	vws	views
+s	en	vy	valley
+s	en	whf	wharf
+s	en	whrf	wharf
+s	en	wk	walk
+s	en	wkwy	walkway
+s	en	wky	walkway
+s	en	wl	well
+s	en	wlk	walk
+s	en	wlkwy	walkway
+s	en	wls	wells
+s	en	wtrs	waters
+s	en	wy	way
+s	en	wyn	wynd
+s	en	wys	ways
+s	en	x-ing	crossing
+s	en	x-rd	crossroad
+s	en	x-road	crossroad
+s	en	x-way	crossway
+s	en	x-wy	crossway
+s	en	xing	crossing
+s	en	xrd	crossroad
+s	en	xrds	crossroads
+s	en	xroad	crossroad
+s	en	xway	crossway
+s	en	xwy	crossway
+s	en	yd	yard
+s	en	yrd	yard
+d	en	c	center
+d	en	cn	central
+d	en	cntrl	central
+d	en	ctr	center
+d	en	ctrl	central
+d	en	e	east
+d	en	eastrn	eastern
+d	en	estn	eastern
+d	en	estrn	eastern
+d	en	lowr	lower
+d	en	lwr	lower
+d	en	mddl	middle
+d	en	mdl	middle
+d	en	midle	middle
+d	en	n	north
+d	en	ne	northeast
+d	en	neast	northeast
+d	en	neastern	northeastern
+d	en	neastrn	northeastern
+d	en	nestn	northeastern
+d	en	nestrn	northeastern
+d	en	no	north
+d	en	norh	north
+d	en	norhe	northeast
+d	en	norheast	northeast
+d	en	norheastern	northeastern
+d	en	norheastrn	northeastern
+d	en	norhestn	northeastern
+d	en	norhestrn	northeastern
+d	en	norhw	northwest
+d	en	norhwest	northwest
+d	en	norhwestern	northwestern
+d	en	norhwestrn	northwestern
+d	en	norhwst	northwest
+d	en	norhwstn	northwestern
+d	en	norhwstrn	northwestern
+d	en	nort	north
+d	en	norte	northeast
+d	en	norteast	northeast
+d	en	norteastern	northeastern
+d	en	norteastrn	northeastern
+d	en	nortestn	northeastern
+d	en	nortestrn	northeastern
+d	en	northe	northeast
+d	en	northeastrn	northeastern
+d	en	northestn	northeastern
+d	en	northestrn	northeastern
+d	en	northw	northwest
+d	en	northwestrn	northwestern
+d	en	northwst	northwest
+d	en	northwstn	northwestern
+d	en	northwstrn	northwestern
+d	en	nortw	northwest
+d	en	nortwest	northwest
+d	en	nortwestern	northwestern
+d	en	nortwestrn	northwestern
+d	en	nortwst	northwest
+d	en	nortwstn	northwestern
+d	en	nortwstrn	northwestern
+d	en	nrt	north
+d	en	nrte	northeast
+d	en	nrteast	northeast
+d	en	nrteastern	northeastern
+d	en	nrteastrn	northeastern
+d	en	nrtestn	northeastern
+d	en	nrtestrn	northeastern
+d	en	nrth	north
+d	en	nrthe	northeast
+d	en	nrtheast	northeast
+d	en	nrtheastern	northeastern
+d	en	nrtheastrn	northeastern
+d	en	nrthestn	northeastern
+d	en	nrthestrn	northeastern
+d	en	nrthw	northwest
+d	en	nrthwest	northwest
+d	en	nrthwestern	northwestern
+d	en	nrthwestrn	northwestern
+d	en	nrthwst	northwest
+d	en	nrthwstn	northwestern
+d	en	nrthwstrn	northwestern
+d	en	nrtw	northwest
+d	en	nrtwest	northwest
+d	en	nrtwestern	northwestern
+d	en	nrtwestrn	northwestern
+d	en	nrtwst	northwest
+d	en	nrtwstn	northwestern
+d	en	nrtwstrn	northwestern
+d	en	nth	north
+d	en	nthe	northeast
+d	en	ntheast	northeast
+d	en	ntheastern	northeastern
+d	en	ntheastrn	northeastern
+d	en	nthestn	northeastern
+d	en	nthestrn	northeastern
+d	en	nthw	northwest
+d	en	nthwest	northwest
+d	en	nthwestern	northwestern
+d	en	nthwestrn	northwestern
+d	en	nthwst	northwest
+d	en	nthwstn	northwestern
+d	en	nthwstrn	northwestern
+d	en	nw	northwest
+d	en	nwest	northwest
+d	en	nwestern	northwestern
+d	en	nwestrn	northwestern
+d	en	nwst	northwest
+d	en	nwstn	northwestern
+d	en	nwstrn	northwestern
+d	en	s	south
+d	en	se	southeast
+d	en	seast	southeast
+d	en	seastern	southeastern
+d	en	seastrn	southeastern
+d	en	sestn	southeastern
+d	en	sestrn	southeastern
+d	en	so	south
+d	en	soeast	southeast
+d	en	soeastern	southeastern
+d	en	soeastrn	southeastern
+d	en	soestn	southeastern
+d	en	soestrn	southeastern
+d	en	southe	southeast
+d	en	southeastrn	southeastern
+d	en	southestn	southeastern
+d	en	southestrn	southeastern
+d	en	southw	southwest
+d	en	southwestrn	southwestern
+d	en	southwst	southwest
+d	en	southwstn	southwestern
+d	en	southwstrn	southwestern
+d	en	sowest	southwest
+d	en	sowestern	southwestern
+d	en	sowestrn	southwestern
+d	en	sowst	southwest
+d	en	sowstn	southwestern
+d	en	sowstrn	southwestern
+d	en	sth	south
+d	en	sthe	southeast
+d	en	stheast	southeast
+d	en	stheastern	southeastern
+d	en	stheastrn	southeastern
+d	en	sthestn	southeastern
+d	en	sthestrn	southeastern
+d	en	sthw	southwest
+d	en	sthwest	southwest
+d	en	sthwestern	southwestern
+d	en	sthwestrn	southwestern
+d	en	sthwst	southwest
+d	en	sthwstn	southwestern
+d	en	sthwstrn	southwestern
+d	en	sw	southwest
+d	en	swest	southwest
+d	en	swestern	southwestern
+d	en	swestrn	southwestern
+d	en	swst	southwest
+d	en	swstn	southwestern
+d	en	swstrn	southwestern
+d	en	up	upper
+d	en	uppr	upper
+d	en	upr	upper
+d	en	w	west
+d	en	westrn	western
+d	en	wst	west
+d	en	wstn	western
+d	en	wstrn	western
+u	en	ant	antenna
+u	en	ap	apartment
+u	en	aprt	apartment
+u	en	apt	apartment
+u	en	aptmnt	apartment
+u	en	barbeque	barbecue
+u	en	bbq	barbecue
+u	en	bdg	building
+u	en	bl	block
+u	en	blck	block
+u	en	bldg	building
+u	en	blg	building
+u	en	blk	block
+u	en	bnglw	bungalow
+u	en	bngw	bungalow
+u	en	bongalow	bungalow
+u	en	brth	berth
+u	en	btsd	boatshed
+u	en	bungalo	bungalow
+u	en	bunglow	bungalow
+u	en	carp	carpark
+u	en	cars	carspace
+u	en	cott	cottage
+u	en	cottg	cottage
+u	en	cvan	caravan
+u	en	dup	duplex
+u	en	dupl	duplex
+u	en	ext	extension
+u	en	extn	extension
+u	en	fcty	factory
+u	en	fl	floor
+u	en	flr	floor
+u	en	flt	flat
+u	en	frm	farm
+u	en	frnt	front
+u	en	fty	factory
+u	en	fy	factory
+u	en	grge	garage
+u	en	hngr	hangar
+u	en	ho	house
+u	en	hous	house
+u	en	hs	house
+u	en	hse	house
+u	en	ksk	kiosk
+u	en	lbby	lobby
+u	en	lby	lobby
+u	en	lev	level
+u	en	levl	level
+u	en	loc	location
+u	en	locn	location
+u	en	loctn	location
+u	en	lse	lease
+u	en	lvel	level
+u	en	lvl	level
+u	en	mb	marine berth
+u	en	mbth	marine berth
+u	en	msnt	maisonette
+u	en	ofc	office
+u	en	off	office
+u	en	offc	office
+u	en	pf	platform
+u	en	ph	penthouse
+u	en	por	portion
+u	en	pths	penthouse
+u	en	resv	reserve
+u	en	rm	room
+u	en	rsrv	reserve
+u	en	rsv	reserve
+u	en	rsve	reserve
+u	en	sd	side
+u	en	se	suite
+u	en	sec	section
+u	en	shd	shed
+u	en	shp	shop
+u	en	shrm	showroom
+u	en	sl	stall
+u	en	spc	space
+u	en	ste	suite
+u	en	stl	stall
+u	en	stll	stall
+u	en	stor	store
+u	en	str	strata unit
+u	en	stu	studio
+u	en	su	strata unit
+u	en	subs	substation
+u	en	tfl	top floor left
+u	en	tfr	top floor right
+u	en	tl	top left
+u	en	tncy	tenancy
+u	en	tnhs	townhouse
+u	en	tnhse	townhouse
+u	en	tr	top right
+u	en	trlr	trailer
+u	en	twnhs	townhouse
+u	en	twnhse	townhouse
+u	en	twr	tower
+u	en	un	unit
+u	en	unt	unit
+u	en	vl	villa
+u	en	vlla	villa
+u	en	vlt	vault
+u	en	wd	ward
+u	en	we	warehouse
+u	en	whs	warehouse
+u	en	wkshp	workshop
+u	en	wksp	workshop
+u	en	wrd	ward
+u	en	wrhs	warehouse
+u	en	wshp	workshop
+n	en	st	saint
+n	en	sta	santa
+n	en	ste	sainte
+a	en	&
+a	en	a
+a	en	aat
+a	en	act
+a	en	ab
+a	en	abby
+a	en	ak
+a	en	al
+a	en	alee
+a	en	ally
+a	en	aly
+a	en	ar
+a	en	az
+a	en	ant
+a	en	app
+a	en	apt
+a	en	arc
+a	en	art
+a	en	arty
+a	en	b
+a	en	ba
+a	en	bc
+a	en	bot
+a	en	byp
+a	en	byu
+a	en	c
+a	en	ca
+a	en	carp
+a	en	cause
+a	en	ce
+a	en	co
+a	en	col
+a	en	con
+a	en	coop
+a	en	cor
+a	en	cowy
+a	en	ct
+a	en	de
+a	en	dc
+a	en	div
+a	en	divers
+a	en	d
+a	en	doc
+a	en	dup
+a	en	e
+a	en	elb
+a	en	ex
+a	en	f
+a	en	fit
+a	en	fl
+a	en	form
+a	en	fry
+a	en	g
+a	en	ga
+a	en	gen
+a	en	gra
+a	en	h
+a	en	hi
+a	en	hon
+a	en	i
+a	en	id
+a	en	il
+a	en	imp
+a	en	in
+a	en	ia
+a	en	is
+a	en	j
+a	en	jbt
+a	en	k
+a	en	ks
+a	en	ky
+a	en	l
+a	en	la
+a	en	lit
+a	en	low
+a	en	lynn
+a	en	m
+a	en	ma
+a	en	me
+a	en	mb
+a	en	md
+a	en	mem
+a	en	mi
+a	en	miss
+a	en	mid
+a	en	mil
+a	en	mun
+a	en	mn
+a	en	mr
+a	en	ms
+a	en	mo
+a	en	mt
+a	en	n
+a	en	nb
+a	en	nc
+a	en	nd
+a	en	ne
+a	en	nh
+a	en	nj
+a	en	nl
+a	en	nm
+a	en	no
+a	en	ns
+a	en	nsw
+a	en	nu
+a	en	nt
+a	en	nw
+a	en	nwt
+a	en	nv
+a	en	ny
+a	en	o
+a	en	oh
+a	en	on
+a	en	ok
+a	en	or
+a	en	out
+a	en	p
+a	en	pa
+a	en	pass
+a	en	pe
+a	en	pei
+a	en	plat
+a	en	pur
+a	en	q
+a	en	qc
+a	en	qld
+a	en	quad
+a	en	r
+a	en	ra
+a	en	ran
+a	en	rep
+a	en	reps
+a	en	rev
+a	en	ri
+a	en	ro
+a	en	row
+a	en	rowy
+a	en	s
+a	en	sa
+a	en	sc
+a	en	sd
+a	en	se
+a	en	sec
+a	en	sect
+a	en	sen
+a	en	sh
+a	en	shun
+a	en	sk
+a	en	sw
+a	en	t
+a	en	tas
+a	en	thick
+a	en	thro
+a	en	tn
+a	en	tri
+a	en	tx
+a	en	tun
+a	en	u
+a	en	up
+a	en	ut
+a	en	un
+a	en	v
+a	en	va
+a	en	via
+a	en	vic
+a	en	vill
+a	en	vis
+a	en	vt
+a	en	w
+a	en	wa
+a	en	wv
+a	en	wi
+a	en	wy
+a	en	wyn
+a	en	x
+a	en	y
+a	en	yt
+a	en	z
+s	es	ac	avenida calle
+s	es	acces	acceso
+s	es	ak	avenida carrera
+s	es	alam	alameda
+s	es	alque	alquería
+s	es	alqueria	alquería
+s	es	andad	andador
+s	es	angta	angosta
+s	es	ap	autopista
+s	es	apdro	apeadero
+s	es	aut	autopista
+s	es	auto	autopista
+s	es	autop	autopista
+s	es	autov	autovía
+s	es	autovia	autovía
+s	es	av	avenida
+s	es	avd	avenida
+s	es	avda	avenida
+s	es	barda	barriada
+s	es	bda	banda
+s	es	bjada	bajada
+s	es	bl	bulevar
+s	es	blev	bulevar
+s	es	blv	bulevar
+s	es	blvd	bulevar
+s	es	boulevard	bulevar
+s	es	bqllo	barranquillo
+s	es	br	bulevar
+s	es	branc	barranco
+s	es	brzal	brazal
+s	es	bulev	bulevar
+s	es	bv	bulevar
+s	es	bvd	bulevar
+s	es	c	calle
+s	es	ca	calle
+s	es	call	calle
+s	es	callej	callejón
+s	es	callejon	callejón
+s	es	calz	calzada
+s	es	campg	camping
+s	es	cant	cantón
+s	es	canton	cantón
+s	es	cantr	cantera
+s	es	carr	carrera
+s	es	carra	carrera
+s	es	carreterin	carreterín
+s	es	ccvcn	circunvalación
+s	es	cda	cerrada
+s	es	cer	cerrada
+s	es	ch	camino hondo
+s	es	cint	cinturón
+s	es	cinturon	cinturón
+s	es	circunvalacion	circunvalación
+s	es	cirv	circunvalar
+s	es	cj	callejón
+s	es	cjla	callejuela
+s	es	cjon	callejón
+s	es	cjón	callejón
+s	es	cl	calle
+s	es	cll	calle
+s	es	cllja	calleja
+s	es	cllon	callejón
+s	es	cllzo	callizo
+s	es	cllón	callejón
+s	es	cm	camino
+s	es	cmno	camino
+s	es	cmo	camino
+s	es	cmt	caminito
+s	es	cn	camino nuevo
+s	es	cno	camino
+s	es	cq	circular
+s	es	cr	carrera
+s	es	cra	carrera
+s	es	crrdo	corredor
+s	es	crril	carril
+s	es	crtil	carretil
+s	es	crv	circunvalar
+s	es	cstan	costanilla
+s	es	ct	carretera
+s	es	cto	circuito
+s	es	ctra	carretera
+s	es	ctrin	carreterín
+s	es	custa	cuesta
+s	es	cv	camino viejo
+s	es	czada	calzada
+s	es	dg	diagonal
+s	es	diag	diagonal
+s	es	disem	diseminado
+s	es	eslda	espalda
+s	es	estda	estrada
+s	es	expla	explanada
+s	es	ext	extensión
+s	es	extension	extensión
+s	es	extrm	extramuros
+s	es	g	glorieta
+s	es	gale	galería
+s	es	galeria	galería
+s	es	gta	glorieta
+s	es	gv	gran vía
+s	es	hda	hacienda
+s	es	kr	carrera
+s	es	kra	carrera
+s	es	ldera	ladera
+s	es	lderas	laderas
+s	es	llnra	llanura
+s	es	malec	malecón
+s	es	malecon	malecón
+s	es	meull	muelle
+s	es	mrdor	mirador
+s	es	p	paseo
+s	es	pant	pantano
+s	es	parq	parque
+s	es	parti	particular
+s	es	pas	paseo
+s	es	pbdo	poblado
+s	es	pbla	puebla
+s	es	pblo	pueblo
+s	es	peat	peatonal
+s	es	perif	periferico
+s	es	pgind	polígono industrial
+s	es	pgres	polígono residencial
+s	es	pi	polígono industrial
+s	es	pl	plaza
+s	es	plta	plazoleta
+s	es	plza	plaza
+s	es	plzla	plazuela
+s	es	plzta	plazoleta
+s	es	pnte	puente
+s	es	po	paseo
+s	es	polind	polígono industrial
+s	es	polres	polígono residencial
+s	es	pq	parque
+s	es	pqe	parque
+s	es	pque	parque
+s	es	pr	polígono residencial
+s	es	praje	paraje
+s	es	prol	prolongación
+s	es	prolongacion	prolongación
+s	es	ps	paseo
+s	es	psaje	pasaje
+s	es	pseo	paseo
+s	es	psj	pasaje
+s	es	psllo	pasillo
+s	es	psmar	paseo maritimo
+s	es	pso	paseo
+s	es	ptda	partida
+s	es	pz	plaza
+s	es	pza	plaza
+s	es	pzo	pasadizo
+s	es	pzta	plazoleta
+s	es	pº	paseo
+s	es	rampa	rampla
+s	es	rbla	rambla
+s	es	rcda	rinconada
+s	es	rcnda	rinconada
+s	es	rcon	rincón
+s	es	rda	ronda
+s	es	ret	retorno
+s	es	rin	rincón
+s	es	rincon	rincón
+s	es	rncn	rincón
+s	es	rncon	rincón
+s	es	rpla	rampla
+s	es	rt	retorno
+s	es	rta	ruta
+s	es	rtda	rotonda
+s	es	sbida	subida
+s	es	sect	sector
+s	es	sedra	sendera
+s	es	sedro	sendero
+s	es	send	sendero
+s	es	tr	transversal
+s	es	trans	tránsito
+s	es	transito	tránsito
+s	es	tras	trasera
+s	es	travesia	travesía
+s	es	trva	travesía
+s	es	trval	transversal
+s	es	trvsal	transversal
+s	es	trvsia	travesía
+s	es	trvsía	travesía
+s	es	tv	transversal
+s	es	v	via
+s	es	vcto	viaducto
+s	es	vd	viaducto
+s	es	ver	vereda
+s	es	vist	vista
+s	es	vreda	vereda
+s	es	vst	vista
+s	es	vsta	vista
+d	es	e	este
+d	es	n	norte
+d	es	ne	noreste
+d	es	nordeste	noreste
+d	es	nw	noroeste
+d	es	ote	oriente
+d	es	pte	poniente
+d	es	s	sur
+d	es	se	sureste
+d	es	sw	suroeste
+d	es	w	oeste
+u	es	ap	apartamento
+u	es	apartamiento	apartamento
+u	es	apt	apartamento
+u	es	apto	apartamento
+u	es	at	ático
+u	es	atco	ático
+u	es	atico	ático
+u	es	cbtizfrente	cobertizo
+u	es	cn	consultorio
+u	es	dep	departamento
+u	es	dept	departamento
+u	es	depto	departamento
+u	es	dpto	departamento
+u	es	dto	departamento
+u	es	fren	cobertizo
+u	es	in	interior
+u	es	int	interior
+u	es	lt	lote
+u	es	of	oficina
+u	es	ofc	oficina
+u	es	pi	piso
+u	es	pl	planta
+u	es	pta	puerta
+u	es	sobreatico	sobreático
+u	es	ste	suite
+u	es	tras	trasera
+u	es	trs	trasera
+u	es	udad	unidad
+u	es	un	unidad
+u	es	unid	unidad
+u	es	át	ático
+n	es	sta	santa
+n	es	sto	santo
+n	es	stª	santa
+n	es	stº	santo
+a	es	&
+a	es	c
+a	es	cr
+a	es	d
+a	es	e
+a	es	g
+a	es	i
+a	es	n
+a	es	p
+a	es	s
+a	es	v
+a	es	un
+a	es	w
+a	es	ag
+a	es	bn
+a	es	bs
+a	es	cm
+a	es	cp
+a	es	ch
+a	es	ca
+a	es	cl
+a	es	du
+a	es	gt
+a	es	gr
+a	es	hi
+a	es	ja
+a	es	mx
+a	es	mc
+a	es	mr
+a	es	na
+a	es	nl
+a	es	oa
+a	es	pu
+a	es	qe
+a	es	qr
+a	es	sl
+a	es	si
+a	es	so
+a	es	tb
+a	es	tm
+a	es	tl
+a	es	ve
+a	es	yu
+a	es	za
+s	et	mnt	maantee
+s	et	pst	puiestee
+s	et	rdt	raudtee
+s	et	rdtj	raudteejaam
+s	et	t	tee
+s	et	tanav	tänav
+s	et	tn	tänav
+d	et	l	lõuna
+d	et	laas	lääs
+d	et	louna	lõuna
+d	et	p	põhi
+d	et	pohi	põhi
+d	et	pohja	põhja
+a	et	&
+a	et	k
+a	et	l
+a	et	p
+a	et	t
+s	eu	err	errepidea
+s	eu	etorb	etorbidea
+s	eu	k	kalea
+s	eu	pas	pasealekua
+s	eu	pl	plaza
+s	eu	zehb	zeharbidea
+s	eu	zum	zumardia
+u	eu	ap	apartamentu
+u	eu	apt	apartamentu
+u	eu	aptu	apartamentu
+u	eu	sol	solairua
+a	eu	&
+a	eu	k
+s	fi	al	alue
+s	fi	auk	aukio
+s	fi	k	katu
+s	fi	kj	kuja
+s	fi	kri	kaari
+s	fi	p	polku
+s	fi	pgr	penger
+s	fi	pko	puistikko
+s	fi	ps	puisto
+s	fi	r	raitti
+s	fi	rn	rinne
+s	fi	rt	ranta
+s	fi	t	tie
+s	fi	tr	tori
+s	fi	tvl	taival
+s	fi	vaeylae	väylä
+s	fi	vlae	väylä
+s	fi	vlä	väylä
+d	fi	etela	etelä
+d	fi	itaan	itään
+d	fi	lansi	länsi
+u	fi	as	asunto
+u	fi	krs	kerros
+k	fi	al	alue
+k	fi	auk	aukio
+k	fi	kj	kuja
+k	fi	kri	kaari
+k	fi	pgr	penger
+k	fi	pko	puistikko
+k	fi	ps	puisto
+k	fi	rn	rinne
+k	fi	rt	ranta
+k	fi	tr	tori
+k	fi	tvl	taival
+k	fi	vaeylae	väylä
+k	fi	vlae	väylä
+k	fi	vlä	väylä
+a	fi	&
+a	fi	k
+a	fi	p
+a	fi	r
+a	fi	t
+s	fr	ach	ancien chemin
+s	fr	all	allée
+s	fr	allee	allée
+s	fr	allees	allées
+s	fr	alls	allées
+s	fr	arc	arcade
+s	fr	art	ancienne route
+s	fr	arts	anciennes routes
+s	fr	au	quai
+s	fr	aut	autoroute
+s	fr	av	avenue
+s	fr	ave	avenue
+s	fr	aven	avenue
+s	fr	avens	avenues
+s	fr	avenu	avenue
+s	fr	avenus	avenues
+s	fr	aves	avenues
+s	fr	avn	avenue
+s	fr	avns	avenues
+s	fr	avnu	avenue
+s	fr	avnue	avenue
+s	fr	avnues	avenues
+s	fr	avnus	avenues
+s	fr	avs	avenues
+s	fr	barriere	barriêre
+s	fr	barrieres	barriêres
+s	fr	bch	bas chemin
+s	fr	bcle	boucle
+s	fr	bd	boulevard
+s	fr	bde	boulevard
+s	fr	ber	berge
+s	fr	bers	berges
+s	fr	bld	boulevard
+s	fr	blv	boulevard
+s	fr	blvd	boulevard
+s	fr	blvde	boulevard
+s	fr	blvrd	boulevard
+s	fr	boul	boulevard
+s	fr	boulavard	boulevard
+s	fr	boulevarde	boulevard
+s	fr	boulv	boulevard
+s	fr	bre	barriêre
+s	fr	bres	barriêres
+s	fr	but	butte
+s	fr	bvd	boulevard
+s	fr	car	carré
+s	fr	care	carrière
+s	fr	cares	carrières
+s	fr	carf	carrefour
+s	fr	carr	carré
+s	fr	carre	carré
+s	fr	carref	carrefour
+s	fr	carriere	carrière
+s	fr	carrieres	carrières
+s	fr	carru	carreau
+s	fr	cau	carreau
+s	fr	cav	cavée
+s	fr	cavee	cavée
+s	fr	cercl	cercle
+s	fr	cgne	campagne
+s	fr	ch	chemin
+s	fr	chateau	château
+s	fr	chaussee	chaussée
+s	fr	chaussees	chaussées
+s	fr	che	chemin
+s	fr	chee	chaussée
+s	fr	chees	chaussées
+s	fr	chem	cheminement
+s	fr	ches	chemins
+s	fr	chev	chemin vicinal
+s	fr	chl	chalet
+s	fr	chs	chaussée
+s	fr	chss	chaussées
+s	fr	chsv	chemins vicinaux
+s	fr	cht	château
+s	fr	chv	chemin vicinal
+s	fr	cloi	cloître
+s	fr	cloitre	cloître
+s	fr	cor	corniche
+s	fr	cors	corniches
+s	fr	cote	côte
+s	fr	coteau	côteau
+s	fr	crs	cours
+s	fr	ctr	contour
+s	fr	deg	degré
+s	fr	degre	degré
+s	fr	degres	degrés
+s	fr	degs	degrés
+s	fr	dig	digue
+s	fr	digs	digues
+s	fr	dsg	descente
+s	fr	dsgs	descentes
+s	fr	ecl	écluse
+s	fr	ecls	écluses
+s	fr	ecluse	écluse
+s	fr	ecluses	écluses
+s	fr	enc	enclos
+s	fr	env	enclave
+s	fr	esp	esplanade
+s	fr	espa	espace
+s	fr	esps	esplanades
+s	fr	fos	fosse
+s	fr	foss	fosses
+s	fr	foyr	foyer
+s	fr	gal	galerie
+s	fr	gals	galeries
+s	fr	garn	garenne
+s	fr	gbd	grand boulevard
+s	fr	gch	grand chemin
+s	fr	gdbd	grand boulevard
+s	fr	gdch	grand chemin
+s	fr	gden	grand ensemble
+s	fr	gdens	grand ensemble
+s	fr	gdr	grand rue
+s	fr	gdsen	grands ensembles
+s	fr	gdsens	grands ensembles
+s	fr	gr	grand rue
+s	fr	grandrue	grand rue
+s	fr	grbd	grand boulevard
+s	fr	grch	grand chemin
+s	fr	grdbd	grand boulevard
+s	fr	grdch	grand chemin
+s	fr	grdr	grand rue
+s	fr	gri	grille
+s	fr	grim	grimpette
+s	fr	grs	grand rues
+s	fr	ham	hameau
+s	fr	hch	haut chemin
+s	fr	hchs	hauts chemins
+s	fr	hschs	hauts chemins
+s	fr	imp	impasse
+s	fr	imps	impasses
+s	fr	jetee	jetée
+s	fr	jetees	jetées
+s	fr	jte	jetée
+s	fr	jtes	jetées
+s	fr	leve	levée
+s	fr	levee	levée
+s	fr	lve	levée
+s	fr	met	métro
+s	fr	metro	métro
+s	fr	montee	montée
+s	fr	montees	montées
+s	fr	mte	montée
+s	fr	mtes	montées
+s	fr	mét	métro
+s	fr	nte	nouvelle route
+s	fr	pae	petite avenue
+s	fr	pas	passage
+s	fr	pass	passe
+s	fr	pat	patio
+s	fr	peri	périphérique
+s	fr	peripherique	périphérique
+s	fr	pim	petite impasse
+s	fr	pl	place
+s	fr	plag	plage
+s	fr	plags	plages
+s	fr	plat	plateau
+s	fr	platx	plateaux
+s	fr	plci	placis
+s	fr	ple	passerelle
+s	fr	ples	passerelles
+s	fr	pln	plaine
+s	fr	plt	plateau
+s	fr	pltx	plateaux
+s	fr	pn	passage à niveau
+s	fr	pnte	pointe
+s	fr	porq	portique
+s	fr	porqs	portiques
+s	fr	portq	portique
+s	fr	portqs	portiques
+s	fr	pour	pourtour
+s	fr	prc	parc
+s	fr	prcs	parcs
+s	fr	presquile	presqu’île
+s	fr	presquîle	presqu’île
+s	fr	prom	promenade
+s	fr	prq	presqu’île
+s	fr	prql	presqu’île
+s	fr	prt	petite route
+s	fr	prv	parvis
+s	fr	psg	passage
+s	fr	pta	petite allée
+s	fr	ptas	petite allées
+s	fr	pte	pointe
+s	fr	ptr	petite rue
+s	fr	péri	périphérique
+s	fr	r	rue
+s	fr	rac	raccourci
+s	fr	racc	raccourci
+s	fr	raid	raidillon
+s	fr	rdpt	rond point
+s	fr	rem	rempart
+s	fr	remp	rempart
+s	fr	res	residence
+s	fr	ress	residences
+s	fr	rle	ruelle
+s	fr	rles	ruelles
+s	fr	rmp	rampe
+s	fr	rmpe	rampe
+s	fr	rn	route nationale
+s	fr	rnde	ronde
+s	fr	rocd	rocade
+s	fr	rondpoint	rond point
+s	fr	roqt	roquet
+s	fr	rpe	rampe
+s	fr	rpt	rond point
+s	fr	rs	rues
+s	fr	rt	route
+s	fr	rtd	rotonde
+s	fr	rtde	rotonde
+s	fr	rte	route
+s	fr	rtes	routes
+s	fr	rtnd	rotonde
+s	fr	rtnde	rotonde
+s	fr	rts	routes
+s	fr	sen	sente
+s	fr	sens	sentes
+s	fr	sent	sentier
+s	fr	sents	sentiers
+s	fr	sq	square
+s	fr	terr	terrain
+s	fr	tpl	terre plein
+s	fr	tra	traverse
+s	fr	trn	terrain
+s	fr	trpl	terre plein
+s	fr	trt	terte
+s	fr	trts	tertes
+s	fr	trvrs	traverse
+s	fr	trvs	traverse
+s	fr	tsse	terrasse
+s	fr	tsses	terrasses
+s	fr	val	vallon
+s	fr	vallee	valée
+s	fr	vch	vieux chemin
+s	fr	vche	vieux chemin
+s	fr	ven	venelle
+s	fr	vens	venelles
+s	fr	voi	voie
+s	fr	vois	voies
+s	fr	vroute	vieille route
+s	fr	vrt	vieille route
+s	fr	vrte	vieille route
+s	fr	vte	vieille route
+s	fr	éch	échangeur
+s	fr	écl	écluse
+s	fr	écls	écluses
+d	fr	c	centre
+d	fr	cntre	centre
+d	fr	ctre	centre
+d	fr	ctrl	central
+d	fr	e	est
+d	fr	n	nord
+d	fr	ne	nord est
+d	fr	no	nord ouest
+d	fr	o	ouest
+d	fr	s	sud
+d	fr	se	sud est
+d	fr	so	sud ouest
+u	fr	ap	appartement
+u	fr	app	appartement
+u	fr	appart	appartement
+u	fr	appt	appartement
+u	fr	apt	appartement
+u	fr	bte	boîte
+u	fr	bur	bureau
+u	fr	et	étage
+u	fr	etage	étage
+u	fr	lot	lotissement
+u	fr	pte	porte
+u	fr	unite	unité
+u	fr	ét	étage
+n	fr	st	saint
+n	fr	ste	sainte
+a	fr	&
+a	fr	a
+a	fr	ab
+a	fr	bc
+a	fr	c
+a	fr	e
+a	fr	g
+a	fr	m
+a	fr	n
+a	fr	mb
+a	fr	nb
+a	fr	nl
+a	fr	ns
+a	fr	nt
+a	fr	nu
+a	fr	o
+a	fr	on
+a	fr	p
+a	fr	pe
+a	fr	qc
+a	fr	r
+a	fr	s
+a	fr	sk
+a	fr	yt
+a	fr	z
+s	ga	airse	áirse
+s	ga	ardan	ardán
+s	ga	boithrin	bóithrín
+s	ga	bothar	bóthar
+s	ga	bri	brí
+s	ga	bulbhard	búlbhard
+s	ga	ce	cé
+s	ga	cearnog	cearnóg
+s	ga	ceathru	ceathrú
+s	ga	ceide	céide
+s	ga	ceimeanna	céimeanna
+s	ga	clos	clós
+s	ga	cnocan	cnocán
+s	ga	colunra	colúnra
+s	ga	corran	corrán
+s	ga	cosan	cosán
+s	ga	cuirt	cúirt
+s	ga	cumairin	cumairín
+s	ga	dimein	diméin
+s	ga	dugai	dugaí
+s	ga	eastat	eastát
+s	ga	gairdini	gairdíní
+s	ga	gleannan	gleannán
+s	ga	gleanntan	gleanntán
+s	ga	gleib	gléib
+s	ga	goirtin	goirtín
+s	ga	graig	gráig
+s	ga	grainseach	gráinseach
+s	ga	lana	lána
+s	ga	mairdiog	mairdíog
+s	ga	moinear	móinéar
+s	ga	mointean	móinteán
+s	ga	mullain	mulláin
+s	ga	oilean	oileán
+s	ga	ostai	óstaí
+s	ga	pairc	páirc
+s	ga	paraid	paráid
+s	ga	pasaiste	pasáiste
+s	ga	plas	plás
+s	ga	plasog	plásóg
+s	ga	pona	póna
+s	ga	promanaid	promanáid
+s	ga	rosan	rosán
+s	ga	sineadh	síneadh
+s	ga	sraid	sráid
+s	ga	sraidbhaile	sráidbhaile
+s	ga	tra	trá
+s	ga	ullord	úllord
+u	ga	arasan	árasán
+s	gd	aircead	aircèad
+s	gd	braigh	bràigh
+s	gd	ceannrathaid	ceann-rathaid
+s	gd	cearn	ceàrn
+s	gd	cearnag	ceàrnag
+s	gd	cuairtrathad	cuairt-rathad
+s	gd	cuirt	cùirt
+s	gd	garradh	gàrradh
+s	gd	iadhrathad	iadh-rathad
+s	gd	pairc	pàirc
+s	gd	pairead	pairèad
+s	gd	promanad	promanàd
+s	gd	seachrathad	seach-rathad
+s	gd	sgaoilrathad	sgaoil-rathad
+s	gd	snaidhmrathaid	snaidhm-rathaid
+s	gd	sraid	sràid
+s	gl	auto	autopista
+s	gl	autop	autopista
+s	gl	autovia	autovía
+s	gl	av	avenida
+s	gl	avd	avenida
+s	gl	avda	avenida
+s	gl	camino	camiño
+s	gl	pr	praza
+s	gl	pracina	praciña
+s	gl	przla	prazuela
+s	gl	pza	praza
+s	gl	r	rúa
+s	gl	rbla	rambla
+s	gl	rda	ronda
+s	gl	rs	rúas
+s	gl	rtda	rotonda
+s	gl	ru	rúa
+s	gl	rua	rúa
+s	gl	ruas	rúas
+s	gl	sbida	subida
+s	gl	trav	travesía
+s	gl	travesia	travesía
+s	gl	via	vía
+d	gl	e	leste
+d	gl	este	leste
+d	gl	n	norte
+d	gl	ne	nordeste
+d	gl	no	noroeste
+d	gl	o	oeste
+d	gl	s	sur
+d	gl	se	sueste
+d	gl	so	suroeste
+n	gl	sta	santa
+n	gl	stª	santa
+a	gl	&
+a	gl	e
+a	gl	n
+a	gl	o
+a	gl	r
+a	gl	s
+s	gsw	pl	platz
+s	gsw	w	wäg
+s	gsw	waeg	wäg
+s	gsw	waej	wäj
+s	gsw	wag	wäg
+k	gsw	pl	platz
+k	gsw	waeg	wäg
+k	gsw	waej	wäj
+k	gsw	wag	wäg
+a	gsw	w
+s	hi	bazar	bazaar
+d	hi	poorav	poorva
+s	hr	al	aleja
+s	hr	av	avenija
+s	hr	bul	bulevar
+s	hr	c	cesta
+s	hr	setaliste	šetalište
+s	hr	ul	ulica
+d	hr	i	istok
+d	hr	j	jug
+d	hr	s	sjever
+d	hr	z	zapad
+u	hr	ap	apartman
+u	hr	apt	apartman
+u	hr	et	etaža
+a	hr	&
+a	hr	c
+a	hr	i
+a	hr	j
+a	hr	s
+a	hr	z
+s	hu	arok	árok
+s	hu	d	dűlő
+s	hu	dulo	dűlő
+s	hu	fout	főközlekedési út
+s	hu	főút	főközlekedési út
+s	hu	hatarut	határút
+s	hu	korond	körönd
+s	hu	korut	körút
+s	hu	korvasutsor	körvasútsor
+s	hu	koz	köz
+s	hu	krnd	körönd
+s	hu	krt	körút
+s	hu	lakotelep	lakótelep
+s	hu	lejto	lejtő
+s	hu	lepcso	lépcső
+s	hu	ltp	lakótelep
+s	hu	mezo	mező
+s	hu	orszagut	országút
+s	hu	rkp	rakpart
+s	hu	rkpt	rakpart
+s	hu	rpt	rakpart
+s	hu	s	sor
+s	hu	setany	sétány
+s	hu	sgrt	sugárút
+s	hu	sgt	sugárút
+s	hu	srt	sugárút
+s	hu	stny	sétány
+s	hu	sugarut	sugárút
+s	hu	sét	sétány
+s	hu	t	tanya
+s	hu	ter	tér
+s	hu	u	utca
+s	hu	ut	út
+s	hu	utja	útja
+d	hu	d	dél
+d	hu	del	dél
+d	hu	delkeleti	délkeleti
+d	hu	delnyugat	délnyugat
+d	hu	e	észak
+d	hu	eszak	észak
+d	hu	eszakkeleti	északkeleti
+d	hu	eszaknyugat	északnyugat
+d	hu	k	kelet
+d	hu	n	nyugat
+u	hu	em	emelet
+u	hu	lakas	lakás
+a	hu	&
+a	hu	d
+a	hu	e
+a	hu	k
+a	hu	n
+a	hu	u
+s	id	alunalun	alun-alun
+s	id	gg	gang
+s	id	jl	jalan
+s	id	jln	jalan
+s	id	lrong	lorong
+d	id	bar	barat
+d	id	brat	barat
+d	id	brt	barat
+d	id	kdl	selatan
+d	id	kdul	selatan
+d	id	kidul	selatan
+d	id	kln	barat
+d	id	klon	barat
+d	id	kulon	barat
+d	id	lor	utara
+d	id	sel	selatan
+d	id	slatan	selatan
+d	id	sltn	selatan
+d	id	teng	tengah
+d	id	tim	timur
+d	id	tmur	timur
+d	id	tnggra	tenggara
+d	id	tngh	tengah
+d	id	ut	utara
+d	id	utr	utara
+d	id	utra	utara
+d	id	wetan	timur
+d	id	wtan	timur
+u	id	blkg	belakang
+u	id	dpn	depan
+u	id	gd	gedung
+u	id	gdg	gedung
+u	id	gdng	gudang
+u	id	grsi	garasi
+u	id	hngr	hangar
+u	id	kav	kavling
+u	id	kbn	kebun
+u	id	kebon	kebun
+u	id	kmr	kamar
+u	id	kv	kavling
+u	id	lbbi	lobi
+u	id	lbi	lobi
+u	id	lt	lantai
+u	id	ltai	lantai
+u	id	pabrk	pabrik
+u	id	park	parkiran
+u	id	pbrk	pabrik
+u	id	rt	rukun tetangga
+u	id	rw	rukun warga
+u	id	ssi	sisi
+u	id	tko	toko
+u	id	vl	vila
+u	id	vla	vila
+a	id	&
+a	id	bg
+a	id	bu
+a	id	di
+a	id	dn
+a	id	dr
+a	id	ds
+a	id	fa
+a	id	gd
+a	id	gg
+a	id	gn
+a	id	gp
+a	id	jl
+a	id	kb
+a	id	ke
+a	id	kp
+a	id	kv
+a	id	l
+a	id	lt
+a	id	mb
+a	id	mh
+a	id	mm
+a	id	ms
+a	id	mt
+a	id	n
+a	id	no
+a	id	nr
+a	id	pd
+a	id	pj
+a	id	pl
+a	id	po
+a	id	pt
+a	id	pu
+a	id	r
+a	id	rm
+a	id	rr
+a	id	rs
+a	id	rt
+a	id	rw
+a	id	se
+a	id	sh
+a	id	sp
+a	id	ss
+a	id	st
+a	id	ud
+a	id	vl
+s	is	baro	barð
+s	is	byggo	byggð
+s	is	geroi	gerði
+s	is	hals	háls
+s	is	hlio	hlíð
+s	is	muli	múli
+s	is	straeti	stræti
+s	is	tun	tún
+d	is	a	austur
+d	is	n	norður
+d	is	norour	norður
+d	is	s	suður
+d	is	suour	suður
+d	is	v	vestur
+u	is	haeo	hæð
+u	is	ibuo	íbúð
+a	is	&
+a	is	a
+a	is	n
+a	is	og
+a	is	s
+a	is	v
+s	it	accso	accesso
+s	it	alt	alto
+s	it	alz	alzaia
+s	it	and	androna
+s	it	ang	angolo
+s	it	arc	arco
+s	it	aut	autostrada
+s	it	autale	audostradale
+s	it	autda	autostrada
+s	it	autde	autostrade
+s	it	autsle	audostradale
+s	it	bdo	baluardo
+s	it	bga	borgata
+s	it	bgo	borgo
+s	it	bgt	brigata
+s	it	biv	bivio
+s	it	bna	banchina
+s	it	brlla	bretella
+s	it	brlle	bretelle
+s	it	cal	calle
+s	it	cas	casale
+s	it	cat	cantone
+s	it	cavalca	cavalcavia
+s	it	cda	contrada
+s	it	cile	cortile
+s	it	circonve	circonvallazione
+s	it	cle	cortile
+s	it	clt	calata
+s	it	cna	cascina
+s	it	cnl	canale
+s	it	cnt	contrada
+s	it	con	contrà
+s	it	contra	contrada
+s	it	cpl	campiello
+s	it	cpo	campo
+s	it	cra	crocevia
+s	it	crv	circonvallazione
+s	it	cso	corso
+s	it	cta	costa
+s	it	cte	corte
+s	it	ctile	cortile
+s	it	ctn	cortina
+s	it	cup	cupa
+s	it	cusa	chiusa
+s	it	dis	discesa
+s	it	fca	forca
+s	it	fdo	fondo
+s	it	fon	fondamenta
+s	it	for	foro
+s	it	forcla	forcella
+s	it	frata	ferrata
+s	it	fraz	frazione
+s	it	fraze	frazione
+s	it	frazi	frazioni
+s	it	frz	frazione
+s	it	fta	fondamenta
+s	it	gal	galleria
+s	it	galla	galleria
+s	it	galle	gallerie
+s	it	gna	genna
+s	it	gne	genne
+s	it	grd	gradini
+s	it	int	interrato
+s	it	lgd	lungadige
+s	it	lge	logge
+s	it	lgo	largo
+s	it	lgt	larghetto
+s	it	lgv	lungotevere
+s	it	llg	lungolago
+s	it	lno	lungarno
+s	it	loc	località
+s	it	localita	località
+s	it	locta	località
+s	it	lre	lungomare
+s	it	lug	lungargine
+s	it	lun	lungo
+s	it	mlo	molo
+s	it	mte	monte
+s	it	pas	passaggio
+s	it	ple	piazzale
+s	it	plg	prolungamento
+s	it	pre	presso
+s	it	pro	portico
+s	it	prt	portici
+s	it	pss	passeggiata
+s	it	pta	piazzetta
+s	it	pte	ponte
+s	it	ptl	pontile
+s	it	pza	piazza
+s	it	pzt	piazzetta
+s	it	pzza	piazza
+s	it	qua	quartiere
+s	it	reg	regione
+s	it	ri	ripa
+s	it	rii	rio
+s	it	rit	rio terà
+s	it	riv	riviera
+s	it	rpa	rampa
+s	it	rpe	rampe
+s	it	rtb	rotabile
+s	it	rtd	rotonda
+s	it	rva	riva
+s	it	s	strada
+s	it	sal	salita
+s	it	sc	strada comunale
+s	it	sca	scalinata
+s	it	scc	sacca
+s	it	sce	scale
+s	it	sci	scali
+s	it	scl	scala
+s	it	sda	salizada
+s	it	sdl	stradale
+s	it	sdr	sdrucciolo
+s	it	ses	sestiere
+s	it	snu	strada nuova
+s	it	sp	strada provinciale
+s	it	spa	spalto
+s	it	spd	spadaria
+s	it	spr	strada privata
+s	it	sprov	strada provinciale
+s	it	sps	sottopassaggio
+s	it	sr	strada regionale
+s	it	ss	strada statale
+s	it	sta	stazione
+s	it	staz	stazione
+s	it	stc	strada comunale
+s	it	std	stradone
+s	it	stl	stradello
+s	it	sto	stretto
+s	it	stp	strada provinciale
+s	it	str	strada
+s	it	stra	strada
+s	it	strprov	strada provinciale
+s	it	strr	strada regionale
+s	it	strreg	strada regionale
+s	it	strs	strada statale
+s	it	strst	strada statale
+s	it	strta	stretta
+s	it	strte	strette
+s	it	strti	stretti
+s	it	strto	stretto
+s	it	strvic	strada vicinale
+s	it	sts	strada statale
+s	it	stt	stradetta
+s	it	sup	supportico
+s	it	sv	strada vicinale
+s	it	svc	strada vicinale
+s	it	sve	strada vecchia
+s	it	tnu	traversa nuova
+s	it	tpr	traversa privata
+s	it	tra	traversa
+s	it	tvc	traversa vicinale
+s	it	v	via
+s	it	var	varco
+s	it	vc	via comunale
+s	it	vcl	vicolo largo
+s	it	vcm	via comunale
+s	it	vcn	vicolo nuovo
+s	it	vcp	vicolo privato
+s	it	vct	vicoletto
+s	it	vcv	vicolo vecchio
+s	it	vic	vico
+s	it	vil	villaggio
+s	it	vl	viale
+s	it	vla	villa
+s	it	vle	viale
+s	it	vlo	vicolo
+s	it	vlp	viale privato
+s	it	vnu	via nuova
+s	it	voc	vocabolo
+s	it	vp	via provincale
+s	it	vpr	via privata
+s	it	vpv	via provincale
+s	it	vs	via statale
+s	it	vta	volta
+s	it	vvc	via vicinale
+s	it	vve	via vecchia
+s	it	vzo	viuzzo
+s	it	zi	zona industriale
+s	it	zin	zona industriale
+d	it	e	est
+d	it	n	nord
+d	it	ne	nord est
+d	it	no	nord ovest
+d	it	nordest	nord est
+d	it	nordovest	nord ovest
+d	it	o	ovest
+d	it	occidle	occidentale
+d	it	orrientle	orientale
+d	it	s	sud
+d	it	se	sud est
+d	it	so	sud ovest
+d	it	sudest	sud est
+d	it	sudovest	sud ovest
+u	it	app	appartamento
+u	it	ca	casa
+u	it	gge	garage
+u	it	int	interno
+u	it	off	officina
+u	it	offa	officina
+u	it	pno	piano
+u	it	pnº	piano
+u	it	po	piano
+u	it	pº	piano
+u	it	unita	unità
+a	it	&
+a	it	c
+a	it	e
+a	it	l
+a	it	n
+a	it	o
+a	it	s
+a	it	v
+s	ja	baipasudoro	baipasu dōro
+s	ja	baipasudōro	baipasu dōro
+s	ja	burubaru	būrubāru
+s	ja	doro	dōro
+s	ja	haisutorito	hai·sutorīto
+s	ja	haisutorīto	hai·sutorīto
+s	ja	jidoshado	jidōshadō
+s	ja	kaido	kaidō
+s	ja	kanjōdōro	kanjō dōro
+s	ja	kodo	kōdō
+s	ja	koendoro	kōen dōro
+s	ja	kokudo	kokudō
+s	ja	kosukudoro	kōzokudōro
+s	ja	kozokudoro	kōzokudōro
+s	ja	kōendōro	kōen dōro
+s	ja	mensutorito	mēnsutorīto
+s	ja	merodirodo	merodīrōdo
+s	ja	odori	ōdōri
+s	ja	omotedori	omotedōri
+s	ja	romakaido	rōma kaidō
+s	ja	rōmakaidō	rōma kaidō
+s	ja	shido	shidō
+s	ja	shukankosokudoro	shūkankōsokudōro
+s	ja	sutorito	sutorīto
+s	ja	tori	tōri
+s	ja	torimichi	tōrimichi
+s	ja	toshikozokudoro	toshi kōzokudōro
+s	ja	toshikōzokudōro	toshi kōzokudōro
+s	ja	tsuro	tsūro
+s	ja	yuryodoro	yūryō dōro
+s	ja	yūryōdōro	yūryō dōro
+d	ja	hokuto	hokutō
+d	ja	hokutou	hokutō
+d	ja	nanto	nantō
+d	ja	nantou	nantō
+a	ja	中
+a	ja	大
+a	ja	小
+a	ja	銀
+a	ja	高
+s	ka	გამზ	გამზირი
+s	ka	ქ	ქუჩა
+s	ka	შეს	შესახვევი
+a	ka	&
+a	ka	ქ
+s	lt	a	aikštė
+s	lt	aikste	aikštė
+s	lt	al	alėja
+s	lt	aleja	alėja
+s	lt	g	gatvė
+s	lt	gatve	gatvė
+s	lt	pl	plentas
+s	lt	pr	prospektas
+s	lt	skg	skersgatvis
+d	lt	pietus	pietūs
+d	lt	siaure	šiaurė
+u	lt	auk	aukštas
+u	lt	aukstas	aukštas
+u	lt	aukste	aukšte
+a	lt	&
+a	lt	a
+a	lt	g
+a	lt	k
+a	lt	m
+a	lt	r
+s	lv	bulvaris	bulvāris
+s	lv	cels	ceļš
+s	lv	g	gatve
+d	lv	a	austrumu
+d	lv	d	dienvidu
+d	lv	r	rietumu
+d	lv	z	ziemeļu
+d	lv	ziemelu	ziemeļu
+u	lv	dz	dzīvoklis
+u	lv	dzivoklis	dzīvoklis
+u	lv	stavs	stāvs
+a	lv	&
+a	lv	a
+a	lv	d
+a	lv	g
+a	lv	r
+a	lv	z
+s	ms	awg	awang
+s	ms	ckt	changkat
+s	ms	crn	cerunan
+s	ms	dlm	dalaman
+s	ms	dtr	dataran
+s	ms	dyg	dayang
+s	ms	hj	haji
+s	ms	hlm	halaman
+s	ms	hlr	hilir
+s	ms	jl	jalan
+s	ms	jln	jalan
+s	ms	kampong	kampung
+s	ms	kg	kampung
+s	ms	lbh	lebuh
+s	ms	lbr	lebuhraya
+s	ms	lgk	langgak
+s	ms	lkk	lengkok
+s	ms	lkr	lingkaran
+s	ms	lmn	laman
+s	ms	lrg	lorong
+s	ms	ltg	lintang
+s	ms	luh	lebuh
+s	ms	mdn	medan
+s	ms	pg	pengiran
+s	ms	psn	persiaran
+s	ms	psrn	persiaran
+s	ms	sg	sungai
+s	ms	slk	solok
+s	ms	sngai	sungai
+s	ms	spg	simpang
+s	ms	spn	simpangan
+s	ms	ssr	sisiran
+s	ms	tkt	tingkat
+s	ms	tmn	taman
+s	ms	tpn	tepian
+u	ms	tkt	tingkat
+a	ms	&
+a	mt	&
+s	nb	alle	allè
+s	nb	alleen	allèen
+s	nb	g	gata
+s	nb	gt	gata
+s	nb	pl	plassen
+s	nb	v	veg
+s	nb	vn	vegen
+d	nb	n	nord
+d	nb	ndr	nordre
+d	nb	nv	nordvest
+d	nb	nø	nordøst
+d	nb	o	øst
+d	nb	ost	øst
+d	nb	ostre	østre
+d	nb	s	sentrum
+d	nb	sdr	søndre
+d	nb	sondre	søndre
+d	nb	sv	sydvest
+d	nb	sø	sydøst
+d	nb	v	vest
+d	nb	ø	øst
+u	nb	et	etasje
+u	nb	etg	etasje
+u	nb	leil	leilighet
+n	nb	skt	sankt
+n	nb	st	sankt
+k	nb	alle	allè
+k	nb	alleen	allèen
+k	nb	vn	vegen
+a	nb	&
+a	nb	g
+a	nb	h
+a	nb	k
+a	nb	l
+a	nb	n
+a	nb	o
+a	nb	s
+a	nb	u
+a	nb	v
+a	nb	ø
+s	nl	dk	dijk
+s	nl	dwstr	dwarsstraat
+s	nl	dwwg	dwarsweg
+s	nl	gr	gracht
+s	nl	h	hof
+s	nl	kd	kade
+s	nl	l	lange
+s	nl	ln	laan
+s	nl	pk	park
+s	nl	pln	plein
+s	nl	plnts	plantsoen
+s	nl	sngl	singel
+s	nl	str	straat
+s	nl	stwg	steenweg
+s	nl	verl	verlengde
+s	nl	vlt	vliet
+s	nl	wg	weg
+d	nl	n	noord
+d	nl	no	noordoost
+d	nl	nw	noordwest
+d	nl	o	oost
+d	nl	w	west
+d	nl	z	zuid
+d	nl	zo	zuidoost
+d	nl	zw	zuidwest
+u	nl	ap	appartement
+u	nl	app	appartement
+u	nl	apt	appartement
+u	nl	et	etage
+u	nl	verdiep	verdieping
+n	nl	st	sint
+k	nl	gr	gracht
+k	nl	ln	laan
+k	nl	mkt	markt
+k	nl	pln	plain
+k	nl	sngl	singel
+k	nl	stwg	steenweg
+k	nl	verl	verlengde
+k	nl	vlt	vliet
+k	nl	wg	weg
+a	nl	&
+a	nl	b
+a	nl	h
+a	nl	k
+a	nl	l
+a	nl	n
+a	nl	o
+a	nl	v
+a	nl	w
+a	nl	z
+s	oc	carriera	carrièra
+s	oc	pca	plaça
+s	oc	pl	plaça
+s	oc	placa	plaça
+s	oc	plc	plaça
+s	oc	plç	plaça
+s	oc	pça	plaça
+n	pap	sta	santa
+s	pl	al	aleja
+s	pl	bulw	bulwar
+s	pl	os	osiedle
+s	pl	pl	plac
+s	pl	ul	ulica
+s	pl	wyb	wybrzeże
+d	pl	pd	południe
+d	pl	pd-wsch	południowy wschód
+d	pl	pd-zach	południowy zachód
+d	pl	pld	południe
+d	pl	pld-wsch	południowy wschód
+d	pl	pld-zach	południowy zachód
+d	pl	pln	północ
+d	pl	pln-wsch	północny wschód
+d	pl	pln-zach	północny zachód
+d	pl	pn-wsch	północny wschód
+d	pl	pn-zach	północny zachód
+d	pl	polnoc	północ
+d	pl	poludnie	południe
+d	pl	płd	południe
+d	pl	płd-wsch	południowy wschód
+d	pl	płd-zach	południowy zachód
+d	pl	płn	północ
+d	pl	płn-wsch	północny wschód
+d	pl	płn-zach	północny zachód
+d	pl	w	wschód
+d	pl	wsch	wschód
+d	pl	wschod	wschód
+d	pl	z	zachód
+d	pl	zach	zachód
+d	pl	zachod	zachód
+u	pl	pok	pokój
+u	pl	ptr	piętro
+a	pl	&
+a	pl	d
+a	pl	g
+a	pl	k
+a	pl	m
+a	pl	o
+a	pl	p
+a	pl	u
+a	pl	w
+s	pt	al	alameda
+s	pt	autoestr	autoestrada
+s	pt	av	avenida
+s	pt	ava	avenida
+s	pt	ave	avenida
+s	pt	az	azinhaga
+s	pt	b	bairro
+s	pt	bc	beco
+s	pt	bco	beco
+s	pt	bo	bairro
+s	pt	bro	bairro
+s	pt	brº	bairro
+s	pt	bº	bairro
+s	pt	caclcadinha	calçadinha
+s	pt	calcada	calçada
+s	pt	cam	caminho
+s	pt	camno	caminho
+s	pt	cc	calçada
+s	pt	ccnh	calçadinha
+s	pt	cm	câmara municipal
+s	pt	dt	direito
+s	pt	dto	direito
+s	pt	em	estrada municipal
+s	pt	en	estrada nacional
+s	pt	er	estrada regional
+s	pt	esq	esquerdo
+s	pt	estr	estrada
+s	pt	fr	frei
+s	pt	ft	frente
+s	pt	ic	itinerário complementar
+s	pt	ip	itinerário principal
+s	pt	l	largo
+s	pt	lg	largo
+s	pt	lug	lugar
+s	pt	part	particular
+s	pt	pc	praça
+s	pt	pca	praça
+s	pt	pct	praceta
+s	pt	pcta	praceta
+s	pt	pctª	praceta
+s	pt	pda	parada
+s	pt	pnto	ponto
+s	pt	pr	praça
+s	pt	praca	praça
+s	pt	proj	projectada
+s	pt	prolng	prolongamento
+s	pt	pto	ponto
+s	pt	pç	praça
+s	pt	pça	praça
+s	pt	qta	quinta
+s	pt	qu	quinta
+s	pt	r	rua
+s	pt	rdvia	rodovia
+s	pt	ret	retorno
+s	pt	rod	rodovia
+s	pt	rot	rotunda
+s	pt	rpart	rua particular
+s	pt	rs	ruas
+s	pt	rvia	rodovia
+s	pt	transv	transversal
+s	pt	trav	travessa
+s	pt	trv	travessa
+s	pt	tv	travessa
+s	pt	urb	urbanizacao
+s	pt	v	via
+s	pt	vd	viaduto
+s	pt	vdto	viaduto
+s	pt	ve	viela
+s	pt	vl	vila
+s	pt	zn	zona
+d	pt	e	este
+d	pt	n	norte
+d	pt	ne	noredeste
+d	pt	no	noroeste
+d	pt	o	oeste
+d	pt	s	sul
+d	pt	se	sudeste
+d	pt	so	sudoeste
+u	pt	ap	apartamento
+u	pt	apt	apartamento
+u	pt	apto	apartamento
+u	pt	cj	conjunto
+u	pt	conj	conjunto
+u	pt	lt	lote
+u	pt	nivel	nível
+u	pt	pi	piso
+u	pt	pta	porta
+u	pt	slj	sobre loja
+u	pt	un	unidade
+n	pt	sao	são
+n	pt	st	santo
+n	pt	sta	santa
+n	pt	sto	santo
+n	pt	stª	santa
+n	pt	stº	santo
+a	pt	&
+a	pt	b
+a	pt	d
+a	pt	e
+a	pt	l
+a	pt	n
+a	pt	o
+a	pt	q
+a	pt	r
+a	pt	s
+a	pt	v
+s	ro	al	aleea
+s	ro	ale	aleea
+s	ro	alea	aleea
+s	ro	b-dul	bulevardul
+s	ro	bd	bulevardul
+s	ro	bdul	bulevardul
+s	ro	blv	bulevardul
+s	ro	blvd	bulevardul
+s	ro	bul	bulevardul
+s	ro	bulev	bulevardul
+s	ro	bulevard	bulevardul
+s	ro	bulevardu	bulevardul
+s	ro	cal	calea
+s	ro	cale	calea
+s	ro	drum	drumul
+s	ro	fdc	fundacul
+s	ro	fnd	fundătura
+s	ro	fundatura	fundătura
+s	ro	int	intrarea
+s	ro	intr	intrarea
+s	ro	p-ta	piaţa
+s	ro	p-ţa	piaţa
+s	ro	piata	piaţa
+s	ro	piață	piaţa
+s	ro	pta	piaţa
+s	ro	pţa	piaţa
+s	ro	sdla	stradela
+s	ro	sos	șoseaua
+s	ro	soseaua	șoseaua
+s	ro	sp	splaiul
+s	ro	spl	splaiul
+s	ro	st	strada
+s	ro	str	strada
+s	ro	str-la	stradela
+s	ro	varf	vârful
+s	ro	varful	vârful
+s	ro	vf	vârful
+s	ro	virful	vârful
+s	ro	vîrful	vârful
+s	ro	șos	șoseaua
+d	ro	e	est
+d	ro	n	nord
+d	ro	s	sud
+d	ro	v	vest
+u	ro	ap	apartamentul
+u	ro	apart	apartamentul
+u	ro	apartament	apartamentul
+u	ro	apt	apartamentul
+u	ro	cladirea	cladire
+u	ro	clădire	cladire
+u	ro	clădirea	cladire
+u	ro	corpul	corp
+u	ro	et	etaj
+u	ro	etj	etaj
+u	ro	int	interior
+u	ro	sala	sală
+a	ro	&
+a	ro	e
+a	ro	n
+a	ro	s
+a	ro	v
+s	ru	al	alleya
+s	ru	bul	bulvar
+s	ru	dor	doroga
+s	ru	koltsevaya	kol'tsevaya
+s	ru	lin	linya
+s	ru	nab	naberezhnaya
+s	ru	per	pereulok
+s	ru	pl	ploshchad
+s	ru	pr	prospekt
+s	ru	sh	shosse
+s	ru	tup	tupik
+s	ru	ul	ulitsa
+s	ru	ulica	ulitsa
+s	ru	ал	аллея
+s	ru	бул	бульвар
+s	ru	дор	дорога
+s	ru	лин	линия
+s	ru	наб	набережная
+s	ru	пер	переулок
+s	ru	пл	площадь
+s	ru	пр	проезд
+s	ru	просп	проспект
+s	ru	туп	тупик
+s	ru	ул	улица
+s	ru	ш	шоссе
+d	ru	s	sever
+d	ru	v	vostok
+d	ru	y	yug
+d	ru	z	zapad
+d	ru	в	восток
+d	ru	з	запад
+d	ru	с	север
+d	ru	ю	юг
+u	ru	et	etazh
+u	ru	k-t	kabinet
+u	ru	kab	kabinet
+u	ru	kv	kvartira
+u	ru	lit	litera
+u	ru	of	ofis
+u	ru	pom	pomeshhenie
+u	ru	uroven	uroven'
+u	ru	к-т	кабинет
+u	ru	каб	кабинет
+u	ru	кв	квартира
+u	ru	лит	литера
+u	ru	оф	офис
+u	ru	пом	помещение
+u	ru	эт	этаж
+a	ru	&
+a	ru	д
+a	ru	d
+a	ru	г
+a	ru	g
+a	ru	к
+a	ru	k
+a	ru	о
+a	ru	o
+a	ru	с
+a	ru	s
+a	ru	ш
+a	ru	в
+a	ru	v
+a	ru	ю
+a	ru	y
+a	ru	з
+a	ru	z
+s	si	mw	mawatha
+s	sk	brana	brána
+s	sk	chodnick	chodnik
+s	sk	molo	mólo
+s	sk	nabr	nábrežie
+s	sk	nabrezie	nábrežie
+s	sk	nam	námestie
+s	sk	namestie	námestie
+s	sk	nábr	nábrežie
+s	sk	nám	námestie
+s	sk	trat	trať
+s	sk	ul	ulica
+s	sk	ulicka	ulička
+d	sk	centr	centrum
+d	sk	j	juh
+d	sk	juhovychod	juhovýchod
+d	sk	juhozapad	juhozápad
+d	sk	juzna	južná
+d	sk	juzne	južné
+d	sk	juzny	južný
+d	sk	s	sever
+d	sk	severna	severná
+d	sk	severne	severné
+d	sk	severny	severný
+d	sk	severovychod	severovýchod
+d	sk	severozapad	severozápad
+d	sk	v	východ
+d	sk	vychod	východ
+d	sk	vychodna	východná
+d	sk	vychodne	východné
+d	sk	vychodny	východný
+d	sk	z	západ
+d	sk	zapad	západ
+d	sk	zapadna	západná
+d	sk	zapadne	západné
+d	sk	zapadny	západný
+u	sk	apartman	apartmán
+u	sk	apt	apartmán
+u	sk	etaz	etáž
+u	sk	kancelaria	kancelária
+u	sk	np	nadzemné podlažie
+u	sk	podlazie	podlažie
+a	sk	&
+a	sk	c
+a	sk	j
+a	sk	s
+a	sk	v
+a	sk	z
+s	sl	c	cesta
+s	sl	ul	ulica
+d	sl	j	jug
+d	sl	s	sever
+d	sl	v	vzhod
+d	sl	z	zahod
+a	sl	&
+a	sl	c
+a	sl	j
+a	sl	s
+a	sl	v
+a	sl	z
+s	sr	bul	bulevar
+s	sr	ul	ulica
+s	sr	бул	булевар
+s	sr	ул	улица
+d	sr	i	istok
+d	sr	j	jug
+d	sr	s	sever
+d	sr	z	zapad
+d	sr	з	запад
+d	sr	и	исток
+d	sr	с	север
+d	sr	ј	југ
+u	sr	ap	apartman
+u	sr	apt	apartman
+u	sr	et	etaža
+u	sr	ап	апартман
+u	sr	апт	апартман
+u	sr	ет	етажа
+a	sr	&
+a	sr	и
+a	sr	i
+a	sr	ј
+a	sr	j
+a	sr	с
+a	sr	s
+a	sr	з
+a	sr	z
+s	sv	alle	allé
+s	sv	g	gata
+s	sv	graend	gränd
+s	sv	pl	plats
+s	sv	st	stig
+s	sv	v	väg
+s	sv	vaeg	väg
+s	sv	vaegen	vägen
+s	sv	vag	väg
+s	sv	vagen	vägen
+d	sv	n	norr
+d	sv	o	öst
+d	sv	oest	öst
+d	sv	oestra	östra
+d	sv	ost	öst
+d	sv	ostra	östra
+d	sv	s	söd
+d	sv	sod	söd
+d	sv	sodra	södra
+d	sv	soed	söd
+d	sv	soedra	södra
+d	sv	v	väst
+d	sv	vaest	väst
+d	sv	vaestra	västra
+d	sv	vast	väst
+d	sv	vastra	västra
+d	sv	ö	öst
+u	sv	bst	bostad
+u	sv	laegenhet	lägenhet
+u	sv	laegenhetsnummer	lägenhetsnummer
+u	sv	lagenhet	lägenhet
+u	sv	lagenhetsnummer	lägenhetsnummer
+u	sv	lg	lägenhet
+u	sv	lgh	lägenhet
+u	sv	lghnr	lägenhetsnummer
+u	sv	lgnr	lägenhetsnummer
+u	sv	tr	trappa
+u	sv	vaan	våning
+u	sv	vaaning	våning
+u	sv	vaaningen	våningen
+u	sv	vaning	våning
+u	sv	vaningen	våningen
+u	sv	vån	våning
+n	sv	skt	sankt
+n	sv	st	sankt
+k	sv	pl	plats
+k	sv	st	stig
+k	sv	vaeg	väg
+k	sv	vaegen	vägen
+k	sv	vag	väg
+a	sv	&
+a	sv	g
+a	sv	l
+a	sv	k
+a	sv	n
+a	sv	o
+a	sv	s
+a	sv	v
+a	sv	ö
+s	th	sxy	soi
+s	th	thnn	thanon
+s	th	trxk	trok
+s	tr	bl	bulvarı
+s	tr	blv	bulvarı
+s	tr	bulvari	bulvarı
+s	tr	cad	cadde
+s	tr	cd	cadde
+s	tr	cevreyolu	çevre yolu
+s	tr	koprusu	köprüsü
+s	tr	sk	sokak
+s	tr	sok	sokak
+s	tr	sokagi	sokağı
+s	tr	yol	yolu
+s	tr	çevreyolu	çevre yolu
+d	tr	b	batı
+d	tr	bati	batı
+d	tr	d	doğu
+d	tr	dogu	doğu
+d	tr	g	güney
+d	tr	guney	güney
+d	tr	k	kuzey
+u	tr	ap	apartman
+u	tr	apt	apartman
+a	tr	&
+a	tr	b
+a	tr	d
+a	tr	g
+a	tr	k
+s	uk	al	alleya
+s	uk	blvd	boulevard
+s	uk	bul	bulvar
+s	uk	dor	doroha
+s	uk	lin	liniya
+s	uk	nab	naberezhna
+s	uk	pl	ploshcha
+s	uk	pr	prospekt
+s	uk	prkt	prospekt
+s	uk	pro	provulok
+s	uk	sh	shose
+s	uk	tup	tupyk
+s	uk	vul	vulytsya
+s	uk	ал	аллея
+s	uk	бул	бульвар
+s	uk	вул	вулиця
+s	uk	дор	дорога
+s	uk	лін	лінія
+s	uk	наб	набережна
+s	uk	пл	площа
+s	uk	пр	проїзд
+s	uk	пров	провулок
+s	uk	просп	проспект
+s	uk	туп	тупик
+s	uk	ш	шосе
+d	uk	pivd	pivden'
+d	uk	pivden	pivden'
+d	uk	pivn	pivnikh
+d	uk	s	skhid
+d	uk	z	zakhid
+d	uk	з	захід
+d	uk	півд	південь
+d	uk	півн	північ
+d	uk	с	схід
+u	uk	k-t	kabinet
+u	uk	kab	kabinet
+u	uk	km	kimnata
+u	uk	kv	kvartyra
+u	uk	lit	litera
+u	uk	of	ofis
+u	uk	pov	poverkh
+u	uk	riven	riven'
+u	uk	к-т	кабінет
+u	uk	каб	кабінет
+u	uk	кв	квартира
+u	uk	км	кімната
+u	uk	літ	літера
+u	uk	оф	офіс
+u	uk	пов	поверх
+a	uk	&
+a	uk	д
+a	uk	d
+a	uk	ш
+a	uk	с
+a	uk	s
+a	uk	з
+a	uk	z
+s	vi	ct	công trường
+s	vi	d	đường
+s	vi	duong	đường
+s	vi	ql	quốc lộ
+s	vi	qt	quảng trường
+s	vi	tl	tỉnh lộ
+s	vi	đl	đại lộ
+a	vi	d
+a	vi	p
+a	vi	q
+s	zh	cundao	cūn dào
+s	zh	cūndào	cūn dào
+s	zh	dadao	dàdào
+s	zh	dajie	dàjiē
+s	zh	dao	dào
+s	zh	dayuan	dà yuàn
+s	zh	duan	duàn
+s	zh	guodao	guódào
+s	zh	hutong	hútòng
+s	zh	jie	jiē
+s	zh	lu	lù
+s	zh	nong	nòng
+s	zh	shengdao	shěng dào
+s	zh	shěngdào	shěng dào
+s	zh	xiandao	xiàn dào
+s	zh	xiang	xiàng
+s	zh	xiangdao	xiāng dào
+s	zh	xiàndào	xiàn dào
+s	zh	xiāngdào	xiāng dào
+d	zh	bei	běi
+d	zh	dong	dōng
+d	zh	dongbei	dōngběi
+d	zh	dongnan	dōngnán
+d	zh	nan	nán
+d	zh	xi	xī
+d	zh	xibei	xīběi
+d	zh	xinan	xīnán
+u	zh	ceng	céng
+u	zh	lou	lóu
+u	zh	shi	shì
+c	AD	ca
+c	AE	ar,en
+c	AF	fa,ps
+c	AG	en
+c	AI	en
+c	AL	sq
+c	AM	hy
+c	AO	pt
+c	AQ	en
+c	AR	es
+c	AS	en
+c	AT	de
+c	AU	en
+c	AW	nl
+c	AX	fi,sv
+c	AZ	az
+c	BA	bs,hr,sr
+c	BB	en
+c	BD	bn
+c	BE	fr,nl,de
+c	BF	fr
+c	BG	bg
+c	BH	ar,en
+c	BI	en,fr
+c	BJ	fr
+c	BL	fr
+c	BM	en
+c	BN	en,ms
+c	BO	es
+c	BQ	nl,en
+c	BR	pt
+c	BS	en
+c	BT	dz
+c	BV	no
+c	BW	en
+c	BY	by,ru
+c	BZ	en,es
+c	CA	en,fr
+c	CC	en
+c	CD	fr
+c	CF	fr
+c	CG	fr
+c	CH	de,fr,it
+c	CI	fr
+c	CK	en
+c	CL	es
+c	CM	en,fr
+c	CN	zh
+c	CO	es
+c	CR	es
+c	CU	es
+c	CV	pt
+c	CW	en,nl
+c	CX	en
+c	CY	el
+c	CZ	cs
+c	DE	de
+c	DJ	ar,fr
+c	DK	da
+c	DM	en
+c	DO	es
+c	DZ	ar,fr
+c	EC	es
+c	EE	et
+c	EG	ar
+c	EH	ar,es,fr
+c	ER	ar,en,ti
+c	ES	ca,es,eu,gl
+c	ET	am,om
+c	FI	fi,sv
+c	FJ	en
+c	FK	en
+c	FM	en
+c	FO	fo,da
+c	FR	fr
+c	GA	fr
+c	GB	en
+c	GD	en
+c	GE	ka
+c	GF	fr
+c	GG	en
+c	GH	en
+c	GI	en
+c	GL	da,kl
+c	GM	en
+c	GN	fr
+c	GP	fr
+c	GQ	es,fr,pt
+c	GR	el
+c	GS	en
+c	GT	es
+c	GU	en
+c	GW	pt
+c	GY	en
+c	HK	en,zh
+c	HM	en
+c	HN	es
+c	HR	hr
+c	HT	fr,ht
+c	HU	hu
+c	ID	id
+c	IE	en
+c	IL	ar,en,he
+c	IM	en
+c	IN	en,hi
+c	IO	en
+c	IQ	ar
+c	IR	fa
+c	IS	is
+c	IT	it,de
+c	JE	en
+c	JM	en
+c	JO	ar
+c	JP	jp
+c	KE	en,sw
+c	KG	ky,ru
+c	KH	km
+c	KI	en
+c	KM	ar,fr,sw
+c	KN	en
+c	KP	ko
+c	KR	ko
+c	KW	ar
+c	KY	en
+c	KZ	kk,ru
+c	LA	lo
+c	LB	ar,fr
+c	LC	en
+c	LI	de
+c	LK	en,si,ta
+c	LR	en
+c	LS	en,st
+c	LT	lt
+c	LU	de,fr
+c	LV	lv
+c	LY	ar
+c	MA	ar,fr
+c	MC	fr
+c	MD	ro,ru,uk
+c	ME	sr
+c	MF	fr
+c	MG	fr,mg
+c	MH	en
+c	MK	mk
+c	ML	fr
+c	MM	my
+c	MN	mn
+c	MO	pt,zh
+c	MP	en
+c	MQ	fr
+c	MR	ar,fr
+c	MS	en
+c	MT	en,mt
+c	MU	en,fr
+c	MV	dv
+c	MW	en,ny
+c	MX	es
+c	MY	ms
+c	MZ	pt
+c	NA	de,en
+c	NC	fr
+c	NE	fr
+c	NF	en
+c	NG	en
+c	NI	es
+c	NL	nl
+c	NO	no
+c	NP	en,ne
+c	NR	en
+c	NU	en
+c	NZ	en,mi
+c	OM	ar,en
+c	PA	es
+c	PE	es
+c	PF	fr
+c	PG	en
+c	PH	en,tl
+c	PK	en,ur
+c	PL	pl
+c	PM	fr
+c	PN	en
+c	PR	en,es
+c	PS	ar,he
+c	PT	pt
+c	PW	en
+c	PY	es
+c	QA	ar,en
+c	RE	fr
+c	RO	ro
+c	RS	sr
+c	RU	ru
+c	RW	en,fr,rw
+c	SA	ar
+c	SB	en
+c	SC	en,fr
+c	SD	ar,en
+c	SE	sv
+c	SG	en,zh
+c	SH	en
+c	SI	sl
+c	SJ	no
+c	SK	sk
+c	SL	en
+c	SM	it
+c	SN	fr
+c	SO	ar,so
+c	SR	nl
+c	SS	en
+c	ST	pt
+c	SV	es
+c	SX	en,nl
+c	SY	ar
+c	SZ	en,ss
+c	TC	en
+c	TD	ar,fr
+c	TF	fr
+c	TG	fr
+c	TH	th
+c	TJ	ru,tg
+c	TK	en
+c	TL	en,id,pt
+c	TN	ar,fr
+c	TM	ru,tk
+c	TO	en,to
+c	TR	tr
+c	TT	en
+c	TV	en
+c	TW	zh
+c	TZ	en,sw
+c	UA	uk
+c	UG	en,sw
+c	UM	en
+c	US	en
+c	UY	es
+c	UZ	uz
+c	VA	it
+c	VC	en
+c	VE	es
+c	VG	en
+c	VI	en
+c	VN	vi
+c	VU	en,fr
+c	WF	fr
+c	WS	en
+c	XK	sq,sr
+c	YE	ar
+c	YT	fr
+c	ZA	en,af
+c	ZM	en
+c	ZW	en

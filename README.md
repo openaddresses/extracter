@@ -190,6 +190,31 @@ Coming from libpostal? Each library also offers libpostal's parser interface (`p
 with lowercased values and libpostal's label names), so switching is an import or link change:
 see [Switching from libpostal](bindings/README.md#switching-from-libpostal).
 
+### Normalizing street and unit abbreviations
+
+A dictionary step after the parser expands abbreviations to one canonical, expanded form, using
+the parser's labels to know which span is a street or a unit. Other components are unchanged.
+
+```python
+from addressparser_native import Parser, normalize
+parts = Parser("model.bin").parse("221B N Baker St. Apt 4B, London")
+normalize(parts)                          # street "N Baker St." -> "North Baker Street", unit "Apt 4B" -> "Apartment 4B"
+normalize([("street", "Hauptstr.")], country="DE")   # "Hauptstraße", as are "Hauptstrasse" and "Str."
+```
+
+- Expanded forms and abbreviations come from libpostal's dictionaries (street types,
+  directionals, unit and level types, "saint"), built into `normalize.tsv` by
+  `training/build_normalize.py`. Abbreviate the expanded form back down if you need to.
+- Position decides what a word is: "St Johns Rd" is Saint Johns Road, "E St" stays a street named
+  E, "N Main St NW" is North Main Street Northwest. German `…str.` / `…strasse` become `…straße`.
+- Pass `lang` or `country` for non-English or short input ("Av. Mayor" needs Spanish). Without
+  one, a two-letter `country` component is used, else the language is guessed from the words
+  and English wins ties.
+- Not covered yet: regions ("Calif." to "California") and city names ("St. Louis" is left alone).
+- `src/addressparser/normalize.py` is the reference and `rust/src/normalize.rs` mirrors it;
+  `training/check_normalize.py` runs the shared cases in `tests/normalize.jsonl` through both and
+  round-trips real streets.
+
 ## Reproducing
 
 ```sh
@@ -230,6 +255,7 @@ uv run --group bench python training/evaluate.py checkpoints/tok-v11 --engine na
 uv run --group bench python training/evaluate.py --engine libpostal   # needs `brew install libpostal`
 uv run python training/eval_score.py checkpoints/tok-v11/model.bin --data data/dataset-v6
 uv run python training/eval_jobs.py checkpoints/tok-v11/model.bin   # job-posting text
+uv run python training/check_normalize.py   # abbreviation expansion, Python vs native
 uv run python training/eval_extract.py checkpoints/finder-v5/model.bin --synthetic 500 --jobs 500 --bench 20000   # extract()
 ```
 

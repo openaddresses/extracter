@@ -14,6 +14,7 @@ use unicode_normalization::UnicodeNormalization;
 mod model;
 pub mod compat;
 pub mod extract;
+pub mod normalize;
 pub use extract::Match;
 #[cfg(feature = "python")]
 mod python;

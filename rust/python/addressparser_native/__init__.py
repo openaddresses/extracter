@@ -11,9 +11,9 @@ has the same signature and return format.
 import os
 import urllib.request
 
-from ._native import Parser, default_model_path
+from ._native import Parser, default_model_path, normalize
 
-__all__ = ["Parser", "default_model_path", "download_model", "MODEL_URL"]
+__all__ = ["Parser", "default_model_path", "download_model", "normalize", "MODEL_URL"]
 
 MODEL_URL = "https://openaddresses.github.io/extracter/model.bin"
 

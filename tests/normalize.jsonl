@@ -1,0 +1,40 @@
+{"label": "street", "text": "Main St.", "want": "Main Street"}
+{"label": "street", "text": "N Main St", "want": "North Main Street"}
+{"label": "street", "text": "N Main St NW", "want": "North Main Street Northwest"}
+{"label": "street", "text": "Park Ave S", "want": "Park Avenue South"}
+{"label": "street", "text": "MAIN ST", "want": "MAIN STREET"}
+{"label": "street", "text": "main st", "want": "main street"}
+{"label": "street", "text": "St Johns Rd", "want": "Saint Johns Road"}
+{"label": "street", "text": "E St", "want": "E Street"}
+{"label": "street", "text": "Dr Martin Luther King Dr", "want": "Dr Martin Luther King Drive"}
+{"label": "street", "text": "Oak Blvd", "want": "Oak Boulevard"}
+{"label": "street", "text": "Main Street", "want": "Main Street"}
+{"label": "street", "text": "Broadway", "want": "Broadway"}
+{"label": "street", "text": "Hauptstr.", "want": "Hauptstraße"}
+{"label": "street", "text": "Hauptstrasse", "want": "Hauptstraße"}
+{"label": "street", "text": "Hauptstraße", "want": "Hauptstraße"}
+{"label": "street", "text": "HAUPTSTR.", "want": "HAUPTSTRASSE"}
+{"label": "street", "text": "Berliner Str.", "want": "Berliner Straße"}
+{"label": "street", "text": "Str.", "want": "Str."}
+{"label": "street", "text": "Str. 5", "lang": "de", "want": "Str. 5"}
+{"label": "street", "text": "Berliner Str.", "lang": "de", "want": "Berliner Straße"}
+{"label": "street", "text": "Schiller Str.", "country": "DE", "want": "Schiller Straße"}
+{"label": "street", "text": "Rue St Honoré", "want": "Rue Saint Honoré"}
+{"label": "street", "text": "Av. Mayor", "lang": "es", "want": "Avenida Mayor"}
+{"label": "street", "text": "Avda. de la Constitución", "country": "ES", "want": "Avenida de la Constitución"}
+{"label": "street", "text": "C/ Mayor", "lang": "es", "want": "Calle Mayor"}
+{"label": "street", "text": "Calle C", "lang": "es", "want": "Calle C"}
+{"label": "street", "text": "Bd Haussmann", "lang": "fr", "want": "Boulevard Haussmann"}
+{"label": "street", "text": "Chemin des Vignes", "lang": "fr", "want": "Chemin des Vignes"}
+{"label": "street", "text": "Via G. Verdi", "lang": "it", "want": "Via G. Verdi"}
+{"label": "street", "text": "Calle Mayor", "want": "Calle Mayor"}
+{"label": "street", "text": "100", "want": "100"}
+{"label": "street", "text": "", "want": ""}
+{"label": "unit", "text": "Apt 4B", "want": "Apartment 4B"}
+{"label": "unit", "text": "apt. 12", "want": "apartment 12"}
+{"label": "unit", "text": "Ste 200", "want": "Suite 200"}
+{"label": "unit", "text": "Fl 3", "want": "Floor 3"}
+{"label": "unit", "text": "Apartment 4B", "want": "Apartment 4B"}
+{"label": "unit", "text": "#4", "want": "#4"}
+{"label": "unit", "text": "Unit 5", "want": "Unit 5"}
+{"label": "city", "text": "St. Louis", "want": "St. Louis"}
