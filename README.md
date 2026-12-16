@@ -190,15 +190,16 @@ Coming from libpostal? Each library also offers libpostal's parser interface (`p
 with lowercased values and libpostal's label names), so switching is an import or link change:
 see [Switching from libpostal](bindings/README.md#switching-from-libpostal).
 
-### Normalizing street and unit abbreviations
+### Normalizing abbreviations
 
 A dictionary step after the parser expands abbreviations to one canonical, expanded form, using
-the parser's labels to know which span is a street or a unit. Other components are unchanged.
+the parser's labels to know which span is a street, unit or region. Other components are unchanged.
 
 ```python
 from addressparser_native import Parser, normalize
 parts = Parser("model.bin").parse("221B N Baker St. Apt 4B, London")
 normalize(parts)                          # street "N Baker St." -> "North Baker Street", unit "Apt 4B" -> "Apartment 4B"
+normalize([("region", "CA")], country="US")         # "California"
 normalize([("street", "Hauptstr.")], country="DE")   # "Hauptstraße", as are "Hauptstrasse" and "Str."
 ```
 
@@ -210,7 +211,10 @@ normalize([("street", "Hauptstr.")], country="DE")   # "Hauptstraße", as are "H
 - Pass `lang` or `country` for non-English or short input ("Av. Mayor" needs Spanish). Without
   one, a two-letter `country` component is used, else the language is guessed from the words
   and English wins ties.
-- Not covered yet: regions ("Calif." to "California") and city names ("St. Louis" is left alone).
+- Regions: a code or abbreviation ("CA", "Calif.", "N.Y.") becomes the name ("California") given a
+  `country`, a country component, a code used in only one country ("NSW"), or a postcode shape
+  that picks the country. Otherwise it is left alone.
+- Not covered yet: city names ("St. Louis" is left alone).
 - `src/addressparser/normalize.py` is the reference and `rust/src/normalize.rs` mirrors it;
   `training/check_normalize.py` runs the shared cases in `tests/normalize.jsonl` through both and
   round-trips real streets.

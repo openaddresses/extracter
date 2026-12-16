@@ -38,3 +38,17 @@
 {"label": "unit", "text": "#4", "want": "#4"}
 {"label": "unit", "text": "Unit 5", "want": "Unit 5"}
 {"label": "city", "text": "St. Louis", "want": "St. Louis"}
+{"label": "region", "text": "CA", "country": "US", "want": "California"}
+{"label": "region", "text": "Calif.", "country": "US", "want": "California"}
+{"label": "region", "text": "N.Y.", "country": "US", "want": "New York"}
+{"label": "region", "text": "W. Va.", "country": "US", "want": "West Virginia"}
+{"label": "region", "text": "NY", "want": "New York"}
+{"label": "region", "text": "NSW", "want": "New South Wales"}
+{"label": "region", "text": "NSW", "country": "AU", "want": "New South Wales"}
+{"label": "region", "text": "BY", "country": "DE", "want": "Bayern"}
+{"label": "region", "text": "ON", "country": "CA", "want": "Ontario"}
+{"label": "region", "text": "Ont.", "country": "CA", "want": "Ontario"}
+{"label": "region", "text": "CA", "want": "CA"}
+{"label": "region", "text": "California", "country": "US", "want": "California"}
+{"label": "region", "text": "ZZ", "country": "US", "want": "ZZ"}
+{"label": "region", "text": "CA", "country": "Canada", "want": "CA"}

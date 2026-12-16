@@ -9,6 +9,8 @@ Each line is tab separated:
   k  lang  abbreviation  expanded     suffix glued to a street name  (str -> straße in Hauptstr.)
   a  lang  word                       abbreviation the dictionary calls ambiguous (e, st, dr)
   c  country  lang,lang               languages of a country
+  r  country  code  name              region code or abbreviation (ca, calif -> California)
+  m  name  country                    country name or code variants (usa, deutschland)
 Abbreviations are lowercased with dots removed; only single words are kept. The expanded form is
 the dictionary's canonical (first) entry.
 
@@ -20,6 +22,25 @@ import shutil
 
 import yaml
 
+# traditional abbreviations the state-code tables lack (AP style), by country
+REGION_ABBREVIATIONS = {
+    "US": {"ala": "AL", "ariz": "AZ", "ark": "AR", "calif": "CA", "colo": "CO", "conn": "CT", "del": "DE", "fla": "FL",
+           "ill": "IL", "ind": "IN", "kan": "KS", "kans": "KS", "ky": "KY", "la": "LA", "mass": "MA", "mich": "MI",
+           "minn": "MN", "miss": "MS", "mo": "MO", "mont": "MT", "neb": "NE", "nebr": "NE", "nev": "NV", "okla": "OK",
+           "ore": "OR", "oreg": "OR", "pa": "PA", "penn": "PA", "penna": "PA", "tenn": "TN", "tex": "TX", "vt": "VT",
+           "va": "VA", "wash": "WA", "wis": "WI", "wisc": "WI", "wyo": "WY", "wva": "WV", "dc": "DC"},
+    "CA": {"alta": "AB", "man": "MB", "sask": "SK", "ont": "ON", "que": "QC", "nfld": "NL", "pei": "PE", "yuk": "YT"},
+}
+COUNTRY_NAMES = {
+    "US": ["usa", "us", "u.s.", "u.s.a.", "united states", "united states of america", "america"],
+    "CA": ["canada"], "AU": ["australia"], "DE": ["deutschland", "germany"], "FR": ["france"],
+    "GB": ["uk", "u.k.", "united kingdom", "great britain", "england", "scotland", "wales"],
+    "MX": ["méxico", "mexico"], "ES": ["españa", "spain"], "IT": ["italia", "italy"], "NL": ["nederland", "netherlands"],
+    "BR": ["brasil", "brazil"], "IN": ["india"], "JP": ["japan", "日本"], "CH": ["schweiz", "suisse", "switzerland"],
+    "AT": ["österreich", "austria"], "BE": ["belgië", "belgique", "belgium"], "IE": ["ireland", "éire"],
+    "NZ": ["new zealand"], "ZA": ["south africa"], "PT": ["portugal"], "SE": ["sverige", "sweden"],
+    "NO": ["norge", "norway"], "DK": ["danmark", "denmark"], "PL": ["polska", "poland"],
+}
 ROOT = os.path.join(os.path.dirname(__file__), "..")
 DICT = os.path.join(ROOT, "vendor", "libpostal", "resources", "dictionaries")
 KINDS = {"s": ["street_types"], "d": ["directionals"], "u": ["unit_types_numbered", "unit_types_standalone",
@@ -68,6 +89,19 @@ def main():
     with open(os.path.join(ROOT, "vendor", "address-formatting", "conf", "country2lang.yaml"), encoding="utf-8") as f:
         for cc, v in yaml.safe_load(f).items():
             lines.append(f"c\t{cc}\t{','.join(x.strip() for x in str(v).split(','))}")
+    with open(os.path.join(ROOT, "vendor", "address-formatting", "conf", "state_codes.yaml"), encoding="utf-8") as f:
+        for cc, codes in yaml.safe_load(f).items():
+            names = {}
+            for code, v in (codes or {}).items():
+                name = v if isinstance(v, str) else v.get("default") if isinstance(v, dict) else None
+                if name:
+                    names[str(code).lower()] = (name, str(code))
+            for abbr, code in REGION_ABBREVIATIONS.get(cc, {}).items():
+                if str(code).lower() in names:
+                    names.setdefault(abbr, names[str(code).lower()])
+            lines += [f"r\t{cc}\t{k}\t{v[0]}" for k, v in sorted(names.items())]
+    for cc, names in COUNTRY_NAMES.items():
+        lines += [f"m\t{n}\t{cc}" for n in names]
     out = os.path.join(ROOT, "src", "addressparser", "normalize.tsv")
     with open(out, "w", encoding="utf-8") as f:
         f.write("\n".join(lines) + "\n")

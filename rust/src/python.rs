@@ -179,10 +179,10 @@ fn _missing_model_message(path: &str, err: &str) -> String {
     crate::compat::missing_model_message(std::path::Path::new(path), err)
 }
 
-/// Expand abbreviations in parsed street and unit values: `components` is [(label, value)];
+/// Expand abbreviations in parsed street, unit and region values: `components` is [(label, value)];
 /// returns [(label, value, normalized)]. `lang` (a code or a list of codes) or `country` (ISO
-/// code) picks the dictionaries; a two-letter country component is used if neither is given,
-/// else the language is guessed from the words.
+/// code or name) picks the dictionaries and region names; a country component is used if neither is
+/// given, else the language is guessed from the words and region codes must be unambiguous.
 #[pyfunction]
 #[pyo3(signature = (components, lang=None, country=None))]
 fn normalize(components: Vec<(String, String)>, lang: Option<Bound<'_, PyAny>>, country: Option<&str>)

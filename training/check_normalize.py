@@ -16,7 +16,7 @@ sys.path[:0] = [os.path.dirname(__file__), os.path.join(os.path.dirname(__file__
 import addressparser_native  # noqa: E402
 
 import render  # noqa: E402
-from addressparser.normalize import expand, langs_for_country  # noqa: E402
+from addressparser.normalize import expand, langs_for_country, normalize  # noqa: E402
 from evaluate import spans_from_tags  # noqa: E402
 from train import load_split  # noqa: E402
 
@@ -36,8 +36,7 @@ def main():
     for line in open(os.path.join(ROOT, "tests", "normalize.jsonl"), encoding="utf-8"):
         c = json.loads(line)
         lang, country = c.get("lang"), c.get("country")
-        langs = [lang] if lang else (langs_for_country(country) if country else None)
-        py = expand(c["text"], c["label"], langs) if c["label"] in ("street", "unit") else c["text"]
+        py = normalize([(c["label"], c["text"])], lang=lang, country=country)[0][2]
         nat = native(c["label"], c["text"], lang, country)
         for name, got in (("python", py), ("native", nat)):
             if got != c["want"]:

@@ -34,8 +34,9 @@ _SPACE = re.compile(r"(\s+)")
 
 @functools.cache
 def tables():
-    """({kind: {lang: {abbreviation: expanded}}}, {lang: ambiguous words}, {country: langs})."""
-    t = {k: {} for k in "sdunk"}
+    """({kind: {lang: {abbreviation: expanded}}}, {lang: ambiguous words}, {country: langs}); the
+    kind "r" holds {country: {region abbreviation: name}} and "m" {country name: country code}."""
+    t = {k: {} for k in "sdunkrm"}
     amb, countries = {}, {}
     path = os.path.join(os.path.dirname(__file__), "normalize.tsv")
     with open(path, encoding="utf-8") as f:
@@ -43,6 +44,8 @@ def tables():
             p = line.rstrip("\n").split("\t")
             if p[0] == "c":
                 countries[p[1]] = p[2].split(",")
+            elif p[0] == "m":
+                t["m"][p[1]] = p[2]
             elif p[0] == "a":
                 amb.setdefault(p[1], set()).add(p[2])
             else:
@@ -64,6 +67,39 @@ def langs_for_country(country):
     langs = tables()[2].get(country.upper(), [])
     first = COUNTRY_FIRST.get(country.upper())
     return [first] + [l for l in langs if l != first] if first in langs else langs
+
+
+def country_code(value):
+    """ISO country code for a code ("de") or a common country name ("Deutschland", "U.S.A."), else None."""
+    v = value.strip().lower()
+    t, _, countries = tables()
+    if len(v) == 2 and v.upper() in countries:
+        return v.upper()
+    return t["m"].get(v) or t["m"].get(v.replace(".", ""))
+
+
+# shapes of postcodes (digit 9, letter A) that tell countries apart when a region code is ambiguous
+POSTCODE_SHAPES = {"US": {"99999", "99999-9999"}, "CA": {"A9A 9A9", "A9A9A9", "A9A-9A9"}, "AU": {"9999"}, "DE": {"99999"}}
+
+
+def _shape(s):
+    return "".join("9" if c.isdigit() else "A" if c.isalpha() else c for c in s.strip().upper())
+
+
+def expand_region(value, country=None, postcode=None):
+    """Name of a region given by code or abbreviation ("CA", "Calif.", "N.Y."), else `value`.
+
+    The country is `country` (ISO code); without one, the code must belong to one country, or the
+    postcode's shape must pick one of the countries that use it."""
+    key = "".join(value.lower().replace(".", "").split())
+    regions = tables()[0]["r"]
+    if country:
+        return regions.get(country.upper(), {}).get(key, value)
+    cands = [cc for cc in sorted(regions) if key in regions[cc]]
+    if len(cands) > 1 and postcode:
+        shaped = [cc for cc in cands if _shape(postcode) in POSTCODE_SHAPES.get(cc, ())]
+        cands = shaped if len(shaped) == 1 else []
+    return regions[cands[0]][key] if len(cands) == 1 else value
 
 
 def _key(core):
@@ -200,17 +236,28 @@ def expand(text, label, langs=None):
 
 
 def normalize(components, lang=None, country=None):
-    """Expand the street and unit of parsed components.
+    """Expand the street, unit and region of parsed components.
 
-    `components`: [(label, value)]. `lang` (a code or a list) or `country` (ISO code) picks the
-    dictionaries; a two-letter country component is used when neither is given. Returns
-    [(label, value, normalized)]; other labels come back unchanged."""
+    `components`: [(label, value)]. `lang` (a code or a list) picks the street and unit
+    dictionaries and `country` (a code or name) the region names; each defaults to the other's
+    country, then to a country component. Returns [(label, value, normalized)]; other labels come
+    back unchanged."""
     langs = [lang] if isinstance(lang, str) else (list(lang) if lang else None)
-    if langs is None and country:
-        langs = langs_for_country(country) or None
-    if langs is None:
+    cc = country_code(country) if country else None
+    if cc is None:
         for label, value in components:
-            if label == "country" and len(value.strip()) == 2:
-                langs = langs_for_country(value.strip()) or None
-    return [(label, value, expand(value, label, langs) if label in ("street", "unit") else value)
-            for label, value in components]
+            if label == "country" and cc is None:
+                cc = country_code(value)
+    if langs is None and cc:
+        langs = langs_for_country(cc) or None
+    postcode = next((v for label, v in components if label == "postcode"), None)
+    out = []
+    for label, value in components:
+        if label in ("street", "unit"):
+            norm = expand(value, label, langs)
+        elif label == "region":
+            norm = expand_region(value, cc, postcode)
+        else:
+            norm = value
+        out.append((label, value, norm))
+    return out

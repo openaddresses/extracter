@@ -24,6 +24,10 @@ struct Tables {
     /// kind -> lang -> expanded forms
     full: HashMap<char, HashMap<String, HashSet<String>>>,
     ambiguous: HashMap<String, HashSet<String>>,
+    /// country -> region abbreviation -> name
+    regions: HashMap<String, HashMap<String, String>>,
+    /// country name -> country code
+    names: HashMap<String, String>,
     countries: HashMap<String, Vec<String>>,
     /// every language with entries of a kind, sorted
     langs: HashMap<char, Vec<String>>,
@@ -36,6 +40,8 @@ fn tables() -> &'static Tables {
             kinds: HashMap::new(),
             full: HashMap::new(),
             ambiguous: HashMap::new(),
+            regions: HashMap::new(),
+            names: HashMap::new(),
             countries: HashMap::new(),
             langs: HashMap::new(),
         };
@@ -44,6 +50,12 @@ fn tables() -> &'static Tables {
             match p[0] {
                 "c" => {
                     t.countries.insert(p[1].to_string(), p[2].split(',').map(String::from).collect());
+                }
+                "m" => {
+                    t.names.insert(p[1].to_string(), p[2].to_string());
+                }
+                "r" => {
+                    t.regions.entry(p[1].to_string()).or_default().insert(p[2].to_string(), p[3].to_string());
                 }
                 "a" => {
                     t.ambiguous.entry(p[1].to_string()).or_default().insert(p[2].to_string());
@@ -80,6 +92,52 @@ pub fn langs_for_country(country: &str) -> Vec<String> {
         langs.insert(0, "es".to_string());
     }
     langs
+}
+
+/// ISO country code for a code ("de") or a common country name ("Deutschland", "U.S.A."), else None.
+pub fn country_code(value: &str) -> Option<String> {
+    let t = tables();
+    let v = value.trim().to_lowercase();
+    if v.chars().count() == 2 && t.countries.contains_key(&v.to_uppercase()) {
+        return Some(v.to_uppercase());
+    }
+    t.names.get(&v).or_else(|| t.names.get(&v.replace('.', ""))).cloned()
+}
+
+/// Shapes of postcodes (digit 9, letter A) that tell countries apart when a region code is ambiguous.
+fn postcode_shapes(cc: &str) -> &'static [&'static str] {
+    match cc {
+        "US" => &["99999", "99999-9999"],
+        "CA" => &["A9A 9A9", "A9A9A9", "A9A-9A9"],
+        "AU" => &["9999"],
+        "DE" => &["99999"],
+        _ => &[],
+    }
+}
+
+fn shape(s: &str) -> String {
+    s.trim().to_uppercase().chars().map(|c| if c.is_numeric() { '9' } else if c.is_alphabetic() { 'A' } else { c }).collect()
+}
+
+/// Name of a region given by code or abbreviation ("CA", "Calif.", "N.Y."), else `value`. The country
+/// is `country` (ISO code); without one the code must belong to one country, or the postcode's shape
+/// must pick one of the countries that use it.
+pub fn expand_region(value: &str, country: Option<&str>, postcode: Option<&str>) -> String {
+    let regions = &tables().regions;
+    let key: String = value.to_lowercase().replace('.', "").split_whitespace().collect();
+    if let Some(cc) = country {
+        return regions.get(&cc.to_uppercase()).and_then(|r| r.get(&key)).cloned().unwrap_or_else(|| value.to_string());
+    }
+    let mut cands: Vec<&String> = regions.iter().filter(|(_, r)| r.contains_key(&key)).map(|(cc, _)| cc).collect();
+    cands.sort();
+    if cands.len() > 1 {
+        if let Some(pc) = postcode {
+            let sh = shape(pc);
+            let shaped: Vec<&String> = cands.iter().copied().filter(|cc| postcode_shapes(cc).contains(&sh.as_str())).collect();
+            cands = if shaped.len() == 1 { shaped } else { Vec::new() };
+        }
+    }
+    if cands.len() == 1 { regions[cands[0]][&key].clone() } else { value.to_string() }
 }
 
 fn key_of(core: &str) -> String {
@@ -271,33 +329,25 @@ pub fn expand(text: &str, label: &str, langs: Option<&[String]>) -> String {
     out.concat()
 }
 
-/// Expand the street and unit values of parsed components. `lang` picks the dictionaries, else
-/// `country` (ISO code), else a two-letter country component; with none the language is guessed.
-/// Returns one normalized value per input component.
+/// Expand the street, unit and region values of parsed components. `lang` picks the street and unit
+/// dictionaries and `country` (a code or name) the region names; each defaults to the other's country,
+/// then to a country component. Returns one normalized value per input component.
 pub fn normalize(components: &[(&str, &str)], lang: Option<&[String]>, country: Option<&str>) -> Vec<String> {
-    let mut langs: Option<Vec<String>> = lang.map(|l| l.to_vec());
-    if langs.is_none() {
-        if let Some(c) = country {
-            let l = langs_for_country(c);
-            langs = (!l.is_empty()).then_some(l);
-        }
+    let mut cc: Option<String> = country.and_then(country_code);
+    if cc.is_none() {
+        cc = components.iter().filter(|(l, _)| *l == "country").find_map(|(_, v)| country_code(v));
     }
-    if langs.is_none() {
-        for (label, value) in components {
-            if *label == "country" && value.trim().chars().count() == 2 {
-                let l = langs_for_country(value.trim());
-                langs = (!l.is_empty()).then_some(l);
-            }
-        }
-    }
+    let langs: Option<Vec<String>> = match lang {
+        Some(l) => Some(l.to_vec()),
+        None => cc.as_deref().map(langs_for_country).filter(|l| !l.is_empty()),
+    };
+    let postcode = components.iter().find(|(l, _)| *l == "postcode").map(|(_, v)| *v);
     components
         .iter()
-        .map(|(label, value)| {
-            if *label == "street" || *label == "unit" {
-                expand(value, label, langs.as_deref())
-            } else {
-                value.to_string()
-            }
+        .map(|(label, value)| match *label {
+            "street" | "unit" => expand(value, label, langs.as_deref()),
+            "region" => expand_region(value, cc.as_deref(), postcode),
+            _ => value.to_string(),
         })
         .collect()
 }
@@ -312,12 +362,8 @@ mod tests {
         for line in include_str!("../../tests/normalize.jsonl").lines().filter(|l| !l.trim().is_empty()) {
             let c: serde_json::Value = serde_json::from_str(line).unwrap();
             let (label, text, want) = (c["label"].as_str().unwrap(), c["text"].as_str().unwrap(), c["want"].as_str().unwrap());
-            let langs: Option<Vec<String>> = if let Some(l) = c["lang"].as_str() {
-                Some(vec![l.to_string()])
-            } else {
-                c["country"].as_str().map(langs_for_country)
-            };
-            let got = if label == "street" || label == "unit" { expand(text, label, langs.as_deref()) } else { text.to_string() };
+            let lang: Option<Vec<String>> = c["lang"].as_str().map(|l| vec![l.to_string()]);
+            let got = normalize(&[(label, text)], lang.as_deref(), c["country"].as_str()).remove(0);
             if got != want {
                 bad.push(format!("{text:?}: got {got:?}, want {want:?}"));
             }
