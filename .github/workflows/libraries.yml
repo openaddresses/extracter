@@ -50,6 +50,10 @@ jobs:
           grep -q "postcode: 02110" ex.out && grep -q "phone: (617) 555-0134" ex.out
           c++ -std=c++17 -Wall -o cppex bindings/cpp/example.cpp -Ibindings/cpp -L$R -laddressparser -Wl,-rpath,$R
           ./cppex model.bin "Flat 3, 221B Baker St, London NW1 6XE"
+          cc -Wall -o nx bindings/c/normalize_example.c -Ibindings/c -L$R -laddressparser -Wl,-rpath,$R
+          ./nx model.bin "221B N Baker St. Apt 4B, Sacramento, CA 95814" US | tee nx.out
+          grep -q "North Baker Street" nx.out && grep -q "Apartment 4B" nx.out && grep -q "California" nx.out
+          grep -q "Hauptstraße" nx.out
       - uses: actions/setup-go@v5
         if: runner.os != 'Windows'
         with:
