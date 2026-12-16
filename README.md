@@ -79,6 +79,31 @@ Exact-match rate (every component right), native runtime:
   **tok-v11 is the model served at the download link**, together with the finder-v5 finder that
   `extract()` uses (see [Extracting from long text](#extracting-from-long-text)).
 
+### Autocomplete
+
+For a search box that parses an address while it is typed, use the autocomplete model,
+`model-autocomplete.bin` (<https://openaddresses.github.io/extracter/model-autocomplete.bin>).
+It is tok-v11 fine-tuned with 30% of the training addresses cut short at a word end, after the
+separator that follows a word, or part-way into a word (`training/train_tok.py --prefix-frac`),
+and no finder. `training/eval_autocomplete.py` cuts held-out addresses every way and scores each cut
+against the full address's labels clipped to it ("exact": every component right; the last word
+being typed can legitimately be a street or a city, so 1.0 isn't reachable):
+
+| Cut addresses, exact match | tok-v11 (`model.bin`) | tok-v12 (`model-autocomplete.bin`) |
+|---|---|---|
+| Real ATP strings, all cuts | 0.773 | **0.884** |
+| Real ATP strings, part-way into a word | 0.622 | **0.859** |
+| Synthetic test, all cuts | 0.749 | **0.801** |
+| Synthetic test, part-way into a word | 0.526 | **0.689** |
+| Whole addresses: gold set / synthetic test / real ATP | **0.867** / **0.872** / 0.915 | 0.850 / 0.864 / 0.915 |
+| Generated job-posting text, parsed exactly | 0.889 | **0.910** |
+
+It is the better parser for short, partial input, but not for finding addresses in long text.
+A number followed by words is a good partial address, so on prose it reports a few more
+look-alikes (`2024 Joe's Pizza`, `HRB 123456`, a comma list of tasks): on the hand-written pages
+extraction precision falls from 0.92 to 0.80, and with the finder the hand-written job pages
+from 1.00 to 0.94. That is why `model.bin`, which `extract()` uses, stays tok-v11 + finder-v5.
+
 ## How it works
 
 1. **Sample OpenAddresses.** `training/sample_global.py` reads the global OA collection
@@ -252,6 +277,10 @@ uv run python training/train_tok.py --run tok-v11 --init checkpoints/tok-v8/mode
 uv run python training/export_native.py checkpoints/tok-v11
 uv run python training/train_finder.py --parser checkpoints/tok-v11 --run finder-v5 --conv 16 --dilations 1,2,4,8 --p-jobs 0.25
 uv run python training/export_native.py checkpoints/tok-v11 --finder checkpoints/finder-v5 --out checkpoints/finder-v5/model.bin
+# the autocomplete model: tok-v11 fine-tuned on addresses cut short, no finder
+uv run python training/train_tok.py --run tok-v12 --init checkpoints/tok-v11/model.pt --steps 12000 \
+  --lr 1e-3 --warmup 300 --hard-frac 0.03 --hard-embed-frac 0.025 --jobs-frac 0.06 --prefix-frac 0.3
+uv run python training/export_native.py checkpoints/tok-v12
 ```
 
 ## Evaluating
@@ -261,6 +290,7 @@ uv run --group bench python training/evaluate.py checkpoints/tok-v11 --engine na
 uv run --group bench python training/evaluate.py --engine libpostal   # needs `brew install libpostal`
 uv run python training/eval_score.py checkpoints/tok-v11/model.bin --data data/dataset-v6
 uv run python training/eval_jobs.py checkpoints/tok-v11/model.bin   # job-posting text
+uv run python training/eval_autocomplete.py checkpoints/tok-v12/model.bin   # addresses cut short
 uv run python training/check_normalize.py   # abbreviation expansion, Python vs native
 uv run python training/eval_extract.py checkpoints/finder-v5/model.bin --synthetic 500 --jobs 500 --bench 20000   # extract()
 ```
