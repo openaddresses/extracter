@@ -10,6 +10,8 @@ public class Example {
                     System.out.println("  " + c.label + " = " + c.value + "  [" + c.start + ", " + c.end + ")"
                         + (args[i].substring(c.start, c.end).equals(c.value) ? "" : "  OFFSET MISMATCH"));
                 System.out.println("  " + parser.parseMap(args[i]));
+                for (Component c : parser.parseNormalized(args[i], null, null))
+                    if (!c.normalized.equals(c.value)) System.out.println("  " + c.value + " -> " + c.normalized);
             }
         }
     }

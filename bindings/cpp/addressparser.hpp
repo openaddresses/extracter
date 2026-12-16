@@ -5,6 +5,8 @@
 //   for (const auto &c : parser.parse("10 Downing Street, London SW1A 2AA"))
 //       std::cout << c.label << " = " << c.value << "\n";
 //   auto fields = parser.parse_map("10 Downing Street, London SW1A 2AA");  // label -> value
+//   for (const auto &c : parser.parse_normalized("N Main St, Sacramento, CA", "", "US"))
+//       std::cout << c.value << " -> " << c.normalized << "\n";  // "N Main St" -> "North Main Street"
 //
 // Link with -laddressparser. A Parser is thread-safe to share; it is move-only.
 #pragma once
@@ -26,6 +28,7 @@ struct Component {
     std::string value;  // the input text it covers
     size_t start, end;            // offsets into the input in Unicode code points
     size_t start_byte, end_byte;  // offsets into the input in UTF-8 bytes
+    std::string normalized;       // expanded form; filled by parse_normalized(), else empty
 };
 
 class Error : public std::runtime_error {
@@ -72,8 +75,28 @@ class Parser {
         out.reserve(n);
         for (size_t i = 0; i < n; i++) {
             ap_component c = ap_result_get(r, i);
-            out.push_back({c.label, c.value, c.start, c.end, c.start_byte, c.end_byte});
+            out.push_back({c.label, c.value, c.start, c.end, c.start_byte, c.end_byte, {}});
         }
+        ap_result_free(r);
+        return out;
+    }
+
+    // parse() with `normalized` filled in: abbreviations in the street, unit and region expanded
+    // ("N Main St" -> "North Main Street", "CA" -> "California"). lang (a code, or several separated
+    // by commas) and country (a code or name) are optional; see normalize().
+    std::vector<Component> parse_normalized(std::string_view text, const std::string &lang = "",
+                                            const std::string &country = "") const {
+        ap_result *r = ap_parse(p_, text.data(), text.size());
+        ap_result *n = ap_result_normalize(r, lang.empty() ? nullptr : lang.c_str(),
+                                           country.empty() ? nullptr : country.c_str());
+        std::vector<Component> out;
+        size_t k = ap_result_len(r);
+        out.reserve(k);
+        for (size_t i = 0; i < k; i++) {
+            ap_component c = ap_result_get(r, i);
+            out.push_back({c.label, c.value, c.start, c.end, c.start_byte, c.end_byte, ap_result_get(n, i).value});
+        }
+        ap_result_free(n);
         ap_result_free(r);
         return out;
     }
@@ -110,11 +133,24 @@ class Parser {
             size_t k = ap_result_len(m.components);
             for (size_t j = 0; j < k; j++) {
                 ap_component c = ap_result_get(m.components, j);
-                x.components.push_back({c.label, c.value, c.start, c.end, c.start_byte, c.end_byte});
+                x.components.push_back({c.label, c.value, c.start, c.end, c.start_byte, c.end_byte, {}});
             }
             out.push_back(std::move(x));
         }
         ap_matches_free(ms);
+        return out;
+    }
+
+    // Expand abbreviations in one value: label is "street", "unit" or "region" (anything else is
+    // returned as is). lang is a code or several separated by commas, country a code or name,
+    // postcode helps pick the country of an ambiguous region code; each may be empty. Needs no model.
+    static std::string normalize(const std::string &label, std::string_view value, const std::string &lang = "",
+                                 const std::string &country = "", const std::string &postcode = "") {
+        char *s = ap_normalize_value(label.c_str(), value.data(), value.size(), lang.empty() ? nullptr : lang.c_str(),
+                                     country.empty() ? nullptr : country.c_str(),
+                                     postcode.empty() ? nullptr : postcode.c_str());
+        std::string out = s;
+        ap_string_free(s);
         return out;
     }
 

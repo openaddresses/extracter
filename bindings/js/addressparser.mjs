@@ -6,6 +6,8 @@
 //   // [{label: "house_number", value: "10", start: 0, end: 2}, ...]
 //   parser.parseMap("10 Downing Street, London SW1A 2AA");
 //   // {house_number: "10", street: "Downing Street", city: "London", postcode: "SW1A 2AA"}
+//   parser.parseNormalized("N Main St, Sacramento, CA", { country: "US" });
+//   // [..., {label: "street", value: "N Main St", normalized: "North Main Street", ...}, ...]
 //
 // `wasm` and `model` may each be a URL (string or URL, fetched), a Response, or the bytes
 // (ArrayBuffer / Uint8Array; in Node read them with fs.readFile). Offsets are JavaScript
@@ -95,6 +97,30 @@ export class AddressParser {
       kind, text: t, start: idx[s], end: idx[e], score,
       components: comps.map(([label, value, cs, ce]) => ({ label, value, start: idx[cs], end: idx[ce] })),
     }));
+  }
+
+  /**
+   * Expand abbreviations in street, unit and region values: components is [{label, value}] (what
+   * parse() returns) and the result has `normalized` added to each ("N Main St" becomes "North Main
+   * Street", "CA" becomes "California"). `lang` (a code or an array) and `country` (a code like
+   * "US" or a name) are optional; the country then comes from a country component, else the
+   * language is guessed from the words. Needs no model.
+   */
+  normalize(components, { lang = null, country = null } = {}) {
+    const x = this.#x, b = enc.encode(JSON.stringify({
+      components: components.map(({ label, value }) => [label, value]), lang, country })),
+      p = x.ap_alloc(Math.max(1, b.length));
+    new Uint8Array(x.memory.buffer, p, b.length).set(b);
+    const n = x.ap_normalize(p, b.length);
+    x.ap_free(p, Math.max(1, b.length));
+    const r = JSON.parse(dec.decode(new Uint8Array(x.memory.buffer, x.ap_out_ptr(), n)));
+    if (r.error) throw new Error("addressparser: " + r.error);
+    return components.map((c, i) => ({ ...c, normalized: r.values[i] }));
+  }
+
+  /** parse() with `normalized` added to each component; see normalize(). */
+  parseNormalized(text, options) {
+    return this.normalize(this.parse(text), options);
   }
 
   /** {label: value}; a repeated label's values are joined with a space. */

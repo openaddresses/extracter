@@ -269,6 +269,64 @@ pub unsafe extern "C" fn ap_result_free(r: *mut ApResult) {
     }
 }
 
+/// Optional NUL-terminated string argument: NULL or empty is None.
+unsafe fn opt_str(p: *const c_char) -> Option<String> {
+    if p.is_null() {
+        return None;
+    }
+    let s = CStr::from_ptr(p).to_string_lossy().into_owned();
+    (!s.is_empty()).then_some(s)
+}
+
+fn split_langs(lang: Option<String>) -> Option<Vec<String>> {
+    lang.map(|l| l.split(',').map(|x| x.trim().to_string()).filter(|x| !x.is_empty()).collect())
+}
+
+/// Expand abbreviations in the street, unit and region values of a parse result: a new result
+/// with the same labels and offsets whose values are normalized ("N Main St" becomes "North
+/// Main Street", "CA" becomes "California"). `lang` (a code, or several separated by commas) and
+/// `country` (a code or name) may be NULL: the country then comes from a country component, else
+/// the language is guessed. Release with `ap_result_free`.
+///
+/// # Safety
+/// `r` must be a live result; `lang` and `country` NULL or NUL-terminated.
+#[no_mangle]
+pub unsafe extern "C" fn ap_result_normalize(r: *const ApResult, lang: *const c_char, country: *const c_char) -> *mut ApResult {
+    if r.is_null() {
+        return ptr::null_mut();
+    }
+    let r = &*r;
+    let pairs: Vec<(&str, &str)> = r.comps.iter().map(|c| (c.label, c.value.as_str())).collect();
+    let lang = split_langs(opt_str(lang));
+    let values = crate::normalize::normalize(&pairs, lang.as_deref(), opt_str(country).as_deref());
+    let comps = r.comps.iter().zip(values).map(|(c, v)| Component { value: v, ..c.clone() }).collect();
+    Box::into_raw(Box::new(result_from(comps)))
+}
+
+/// Normalize one value on its own: `label` is "street", "unit" or "region" (anything else comes
+/// back unchanged); `lang` and `country` as for `ap_result_normalize` (NULL for none); `postcode`
+/// (NULL for none) helps pick the country of an ambiguous region code. Returns a new string to
+/// release with `ap_string_free`.
+///
+/// # Safety
+/// `text..text+len` must be readable; the other arguments NULL or NUL-terminated.
+#[no_mangle]
+pub unsafe extern "C" fn ap_normalize_value(
+    label: *const c_char, text: *const c_char, len: usize, lang: *const c_char, country: *const c_char,
+    postcode: *const c_char,
+) -> *mut c_char {
+    let label = opt_str(label).unwrap_or_default();
+    let text = String::from_utf8_lossy(if len == 0 { &[] } else { std::slice::from_raw_parts(text as *const u8, len) }).into_owned();
+    let postcode = opt_str(postcode);
+    let mut pairs = vec![(label.as_str(), text.as_str())];
+    if let Some(pc) = postcode.as_deref() {
+        pairs.push(("postcode", pc));
+    }
+    let lang = split_langs(opt_str(lang));
+    let out = crate::normalize::normalize(&pairs, lang.as_deref(), opt_str(country).as_deref()).remove(0);
+    CString::new(out.replace('\0', " ")).unwrap().into_raw()
+}
+
 /// Release an error string.
 ///
 /// # Safety

@@ -75,6 +75,36 @@ matches scoring below the minimum score (0.5 by default) are dropped.
 parts of the text worth parsing, so extraction takes under 2 ms per 1,000 words of ordinary
 prose natively (about 13 times faster than parsing everything).
 
+## Expanding abbreviations
+
+After parsing, a dictionary step expands abbreviations in the `street`, `unit` and `region` to
+one canonical, expanded form: `N Main St.` becomes `North Main Street`, `Hauptstr.` and
+`Hauptstrasse` become `Hauptstraße`, `Apt 4B` becomes `Apartment 4B`, and `CA` becomes
+`California`. The parser's labels say which span is a street, so `St Johns Rd` is Saint Johns
+Road and `E St` stays a street named E. Other components come back unchanged, and the original
+value is always kept.
+
+It needs a language to know what an abbreviation means and a country to expand a region code.
+Pass `lang` (a code like `es`, or several separated by commas) and/or `country` (`US`, or a
+name like `Deutschland`). Each is optional: a country component in the parse is used, a region
+code can be placed by its postcode's shape or by being used in only one country, and the
+language is otherwise guessed from the words, with English winning ties. See
+[the README](../README.md#normalizing-abbreviations) for the rules.
+
+| Language | Parse and expand | One value, no model |
+|---|---|---|
+| Rust | `normalize::normalize(&pairs, lang, country)` | same; `normalize::expand(text, "street", langs)` |
+| Python | `normalize(parser.parse(text), country="US")` | `normalize([("street", "Hauptstr.")], country="DE")`; returns `(label, value, normalized)` |
+| JavaScript | `parser.parseNormalized(text, { country })` | `parser.normalize(components, { lang, country })`; adds `normalized` |
+| C | `ap_result_normalize(r, lang, country)`, a new `ap_result` with the same offsets | `ap_normalize_value(label, text, len, lang, country, postcode)` |
+| C++ | `parser.parse_normalized(text, lang, country)`; fills `Component::normalized` | `Parser::normalize(label, value, lang, country, postcode)` |
+| Go | `p.ParseNormalized(text, lang, country)`; fills `Component.Normalized` | `Normalize(label, value, lang, country, postcode)` |
+| Java | `parser.parseNormalized(text, lang, country)`; sets `Component.normalized` | `AddressParser.normalize(label, value, lang, country, postcode)` |
+
+`bindings/c/normalize_example.c` prints the normalized street, unit and region of an address.
+The abbreviation table (`normalize.tsv`) is built into the library from libpostal's
+dictionaries, so there is nothing more to download.
+
 ## Switching from libpostal
 
 Each library also offers libpostal's parser interface, so existing code can switch with an

@@ -105,3 +105,32 @@ func TestExtract(t *testing.T) {
 		t.Errorf("found %d addresses: %+v", addrs, ms)
 	}
 }
+
+func TestNormalize(t *testing.T) {
+	for _, c := range []struct{ label, value, lang, country, postcode, want string }{
+		{"street", "N Main St.", "", "", "", "North Main Street"},
+		{"street", "Hauptstr.", "", "DE", "", "Hauptstraße"},
+		{"street", "Av. Mayor", "es", "", "", "Avenida Mayor"},
+		{"unit", "Apt 4B", "", "", "", "Apartment 4B"},
+		{"region", "CA", "", "US", "", "California"},
+		{"region", "CA", "", "", "94103", "California"},
+		{"region", "CA", "", "", "", "CA"},
+		{"city", "St. Louis", "", "", "", "St. Louis"},
+	} {
+		if got := Normalize(c.label, c.value, c.lang, c.country, c.postcode); got != c.want {
+			t.Errorf("Normalize(%q, %q): got %q want %q", c.label, c.value, got, c.want)
+		}
+	}
+}
+
+func TestParseNormalized(t *testing.T) {
+	p := open(t)
+	defer p.Close()
+	got := map[string]string{}
+	for _, c := range p.ParseNormalized("221B N Baker St. Apt 4B, Sacramento, CA 95814", "", "US") {
+		got[c.Label] = c.Normalized
+	}
+	if got["street"] != "North Baker Street" || got["unit"] != "Apartment 4B" || got["region"] != "California" {
+		t.Errorf("unexpected: %v", got)
+	}
+}

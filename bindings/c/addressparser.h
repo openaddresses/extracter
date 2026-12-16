@@ -19,6 +19,7 @@
  *
  * A parser is immutable once loaded and may be shared between threads.
  * Labels: name, house_number, street, unit, district, city, region, postcode, country.
+ * ap_result_normalize / ap_normalize_value expand street, unit and region abbreviations.
  */
 #ifndef ADDRESSPARSER_H
 #define ADDRESSPARSER_H
@@ -84,6 +85,20 @@ size_t ap_result_len(const ap_result *r);
 /* Component i in input order; strings stay valid until ap_result_free. */
 ap_component ap_result_get(const ap_result *r, size_t i);
 void ap_result_free(ap_result *r);
+
+/* Expand abbreviations in the street, unit and region values of a parse result: a new result
+ * with the same labels and offsets whose values are normalized ("N Main St" -> "North Main
+ * Street", "Hauptstr." -> "Hauptstraße", "CA" -> "California"). lang (a code, or several
+ * separated by commas) and country (a code like "US" or a name like "Deutschland") may be NULL;
+ * the country then comes from a country component, else the language is guessed from the words.
+ * Release with ap_result_free. */
+ap_result *ap_result_normalize(const ap_result *r, const char *lang, const char *country);
+
+/* Normalize one value on its own. label is "street", "unit" or "region" (any other label comes
+ * back unchanged); lang and country as above; postcode (or NULL) helps pick the country of an
+ * ambiguous region code. Release the returned string with ap_string_free. */
+char *ap_normalize_value(const char *label, const char *text, size_t len, const char *lang,
+                         const char *country, const char *postcode);
 
 void ap_string_free(char *s);
 

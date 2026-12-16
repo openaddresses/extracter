@@ -215,6 +215,8 @@ normalize([("street", "Hauptstr.")], country="DE")   # "Hauptstraße", as are "H
   `country`, a country component, a code used in only one country ("NSW"), or a postcode shape
   that picks the country. Otherwise it is left alone.
 - Not covered yet: city names ("St. Louis" is left alone).
+- Every library has it (`parseNormalized` and the like; see [bindings/README.md](bindings/README.md#expanding-abbreviations)),
+  and the playground shows a column of expanded values.
 - `src/addressparser/normalize.py` is the reference and `rust/src/normalize.rs` mirrors it;
   `training/check_normalize.py` runs the shared cases in `tests/normalize.jsonl` through both and
   round-trips real streets.

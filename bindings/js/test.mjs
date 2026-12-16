@@ -35,3 +35,13 @@ for (const m of found) assert.equal(page.slice(m.start, m.end), m.text);
 assert.ok(found.some(m => m.kind === "address" && m.components.some(c => c.label === "postcode" && c.value === "02110")));
 assert.equal(found.filter(m => m.kind === "address").length, 3);
 console.log("ok extract");
+
+// abbreviation expansion
+const norm = parser.parseNormalized("221B N Baker St. Apt 4B, Sacramento, CA 95814", { country: "US" });
+const by = Object.fromEntries(norm.map(c => [c.label, c.normalized]));
+assert.equal(by.street, "North Baker Street");
+assert.equal(by.unit, "Apartment 4B");
+assert.equal(by.region, "California");
+assert.equal(parser.normalize([{ label: "street", value: "Hauptstr." }], { country: "DE" })[0].normalized, "Hauptstraße");
+assert.equal(parser.normalize([{ label: "street", value: "Av. Mayor" }], { lang: "es" })[0].normalized, "Avenida Mayor");
+console.log("ok normalize");

@@ -39,6 +39,9 @@ type Component struct {
 	Start, End int
 	// StartByte and EndByte are offsets into the input in bytes.
 	StartByte, EndByte int
+	// Normalized is the expanded form of a street, unit or region ("N Main St" becomes
+	// "North Main Street"); filled by ParseNormalized, empty from Parse.
+	Normalized string
 }
 
 // Parser holds a loaded model.
@@ -110,6 +113,75 @@ func (p *Parser) Parse(text string) []Component {
 	}
 	runtime.KeepAlive(p)
 	return out
+}
+
+func optC(s string) *C.char {
+	if s == "" {
+		return nil
+	}
+	return C.CString(s)
+}
+
+func freeC(p *C.char) {
+	if p != nil {
+		C.free(unsafe.Pointer(p))
+	}
+}
+
+// ParseNormalized is Parse with Normalized filled in: abbreviations in the street, unit and
+// region are expanded ("N Main St" becomes "North Main Street", "CA" becomes "California").
+// lang (a code, or several separated by commas) and country (a code like "US" or a name)
+// may be empty; the country then comes from a country component, else the language is
+// guessed from the words.
+func (p *Parser) ParseNormalized(text, lang, country string) []Component {
+	if p.p == nil {
+		panic("addressparser: ParseNormalized on closed Parser")
+	}
+	var ctext *C.char
+	if len(text) > 0 {
+		ctext = (*C.char)(unsafe.Pointer(unsafe.StringData(text)))
+	}
+	r := C.ap_parse(p.p, ctext, C.size_t(len(text)))
+	runtime.KeepAlive(text)
+	defer C.ap_result_free(r)
+	clang, ccountry := optC(lang), optC(country)
+	defer freeC(clang)
+	defer freeC(ccountry)
+	nr := C.ap_result_normalize(r, clang, ccountry)
+	defer C.ap_result_free(nr)
+	n := int(C.ap_result_len(r))
+	out := make([]Component, n)
+	for i := 0; i < n; i++ {
+		c := C.ap_result_get(r, C.size_t(i))
+		out[i] = Component{
+			Label: C.GoString(c.label), Value: C.GoString(c.value),
+			Start: int(c.start), End: int(c.end), StartByte: int(c.start_byte), EndByte: int(c.end_byte),
+			Normalized: C.GoString(C.ap_result_get(nr, C.size_t(i)).value),
+		}
+	}
+	runtime.KeepAlive(p)
+	return out
+}
+
+// Normalize expands the abbreviations in one value without a model: label is "street", "unit"
+// or "region" (any other label returns value unchanged). lang is a code or several separated
+// by commas, country a code or name, postcode helps pick the country of an ambiguous region
+// code; each may be empty.
+func Normalize(label, value, lang, country, postcode string) string {
+	clabel := C.CString(label)
+	defer C.free(unsafe.Pointer(clabel))
+	var cvalue *C.char
+	if len(value) > 0 {
+		cvalue = (*C.char)(unsafe.Pointer(unsafe.StringData(value)))
+	}
+	clang, ccountry, cpost := optC(lang), optC(country), optC(postcode)
+	defer freeC(clang)
+	defer freeC(ccountry)
+	defer freeC(cpost)
+	s := C.ap_normalize_value(clabel, cvalue, C.size_t(len(value)), clang, ccountry, cpost)
+	runtime.KeepAlive(value)
+	defer C.ap_string_free(s)
+	return C.GoString(s)
 }
 
 // Match is an address or phone number found by Extract.

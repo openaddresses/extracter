@@ -154,3 +154,29 @@ pub unsafe extern "C" fn ap_extract(p: *const u8, n: usize, min_score: f32) -> u
     });
     set_out(json)
 }
+
+/// Expand abbreviations in street, unit and region values. Input JSON (`n` bytes at `p`):
+/// {"components": [[label, value], ...], "lang": null | "de" | ["de", "en"], "country": null | "DE"}
+/// Returns the length of {"values": [normalized, ...]} at `ap_out_ptr()`. Needs no model.
+///
+/// # Safety
+/// `p..p+n` must be readable UTF-8.
+#[no_mangle]
+pub unsafe extern "C" fn ap_normalize(p: *const u8, n: usize) -> usize {
+    let text = String::from_utf8_lossy(std::slice::from_raw_parts(p, n)).into_owned();
+    let Ok(req) = serde_json::from_str::<serde_json::Value>(&text) else {
+        return set_out(r#"{"error":"bad request"}"#.to_string());
+    };
+    let comps: Vec<(String, String)> = req["components"]
+        .as_array()
+        .map(|a| a.iter().filter_map(|c| Some((c[0].as_str()?.to_string(), c[1].as_str()?.to_string()))).collect())
+        .unwrap_or_default();
+    let refs: Vec<(&str, &str)> = comps.iter().map(|(a, b)| (a.as_str(), b.as_str())).collect();
+    let lang: Option<Vec<String>> = match &req["lang"] {
+        serde_json::Value::String(s) => Some(vec![s.clone()]),
+        serde_json::Value::Array(a) => Some(a.iter().filter_map(|x| x.as_str().map(String::from)).collect()),
+        _ => None,
+    };
+    let values = crate::normalize::normalize(&refs, lang.as_deref(), req["country"].as_str());
+    set_out(serde_json::json!({ "values": values }).to_string())
+}

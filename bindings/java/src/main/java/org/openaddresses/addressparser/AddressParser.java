@@ -48,6 +48,8 @@ public final class AddressParser implements AutoCloseable {
         ApComponent.ByValue ap_result_get(Pointer r, long i);
         void ap_result_free(Pointer r);
         void ap_string_free(Pointer s);
+        Pointer ap_result_normalize(Pointer r, String lang, String country);
+        Pointer ap_normalize_value(String label, Pointer text, long len, String lang, String country, String postcode);
     }
 
     @Structure.FieldOrder({"label", "value", "start", "end", "start_byte", "end_byte"})
@@ -126,6 +128,61 @@ public final class AddressParser implements AutoCloseable {
             return out;
         } finally {
             Lib.INSTANCE.ap_result_free(r);
+        }
+    }
+
+    /**
+     * Like {@link #parse} with {@link Component#normalized} set: abbreviations in the street, unit
+     * and region are expanded ("N Main St" becomes "North Main Street", "CA" becomes "California").
+     * {@code lang} (a code, or several separated by commas) and {@code country} (a code like "US"
+     * or a name) may be null; the country then comes from a country component, else the language
+     * is guessed from the words.
+     */
+    public List<Component> parseNormalized(String text, String lang, String country) {
+        Pointer h;
+        synchronized (this) {
+            if (handle == null) throw new IllegalStateException("AddressParser is closed");
+            h = handle;
+        }
+        byte[] utf8 = text.getBytes(StandardCharsets.UTF_8);
+        Memory buf = new Memory(Math.max(1, utf8.length));
+        buf.write(0, utf8, 0, utf8.length);
+        Pointer r = Lib.INSTANCE.ap_parse(h, buf, utf8.length);
+        Pointer nr = Lib.INSTANCE.ap_result_normalize(r, lang, country);
+        try {
+            int n = (int) Lib.INSTANCE.ap_result_len(r);
+            if (n == 0) return Collections.emptyList();
+            List<Component> out = new ArrayList<>(n);
+            for (int i = 0; i < n; i++) {
+                ApComponent c = Lib.INSTANCE.ap_result_get(r, i);
+                ApComponent nc = Lib.INSTANCE.ap_result_get(nr, i);
+                int s = text.offsetByCodePoints(0, (int) c.start);
+                int e = text.offsetByCodePoints(s, (int) (c.end - c.start));
+                out.add(new Component(c.label.getString(0, "UTF-8"), c.value.getString(0, "UTF-8"), s, e,
+                    nc.value.getString(0, "UTF-8")));
+            }
+            return out;
+        } finally {
+            Lib.INSTANCE.ap_result_free(nr);
+            Lib.INSTANCE.ap_result_free(r);
+        }
+    }
+
+    /**
+     * Expand the abbreviations in one value, without a model: {@code label} is "street", "unit"
+     * or "region" (any other label returns the value unchanged). {@code lang} is a code or several
+     * separated by commas, {@code country} a code or name, {@code postcode} helps pick the country
+     * of an ambiguous region code; each may be null.
+     */
+    public static String normalize(String label, String value, String lang, String country, String postcode) {
+        byte[] utf8 = value.getBytes(StandardCharsets.UTF_8);
+        Memory buf = new Memory(Math.max(1, utf8.length));
+        buf.write(0, utf8, 0, utf8.length);
+        Pointer s = Lib.INSTANCE.ap_normalize_value(label, buf, utf8.length, lang, country, postcode);
+        try {
+            return s.getString(0, "UTF-8");
+        } finally {
+            Lib.INSTANCE.ap_string_free(s);
         }
     }
 

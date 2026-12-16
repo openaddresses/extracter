@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Address parser playground</title>
-<meta name="claude:search" content="An interactive playground for a small multilingual address parser that runs in the browser with WebAssembly. Type or pick an address and it is marked up like a sorted envelope, with each part (house number, street, unit, city, region, postcode, country) highlighted and labelled. Also shows per-token model confidence, a batch mode that times many addresses at once, and code samples for using the parser from Python, JavaScript, Rust, Go, Java, C++ and C, including drop-in replacements for libpostal's parser bindings.">
+<meta name="claude:search" content="An interactive playground for a small multilingual address parser that runs in the browser with WebAssembly. Type or pick an address and it is marked up like a sorted envelope, with each part (house number, street, unit, city, region, postcode, country) highlighted and labelled. Also expands street, unit and region abbreviations (N Main St to North Main Street, CA to California). Also shows per-token model confidence, a batch mode that times many addresses at once, and code samples for using the parser from Python, JavaScript, Rust, Go, Java, C++ and C, including drop-in replacements for libpostal's parser bindings.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800&family=Courier+Prime:wght@400;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -55,6 +55,8 @@ th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);verti
 th{font-size:13px;color:var(--mute);font-weight:600}
 td.lab{white-space:nowrap;font-weight:600;color:var(--c)}
 td.lab::before{content:"";display:inline-block;width:10px;height:10px;border-radius:2px;background:var(--c);margin-right:8px}
+input#cc{font:inherit;font-size:14px;padding:5px 8px;border:1px solid var(--line);border-radius:6px;background:transparent;color:inherit;width:12em}
+td.exp{font-weight:600}td.exp::before{content:"→ ";opacity:.45;font-weight:400}
 td.val{font-family:"Courier Prime",ui-monospace,monospace;font-size:17px}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:12px}
 button.b{font:600 15px Inter,sans-serif;min-height:44px;padding:0 16px;border-radius:6px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
@@ -107,7 +109,7 @@ footer a{color:var(--air)}
   <div class="head">
    <div>
     <h1>Address parser playground</h1>
-    <p>The OpenAddresses token model, compiled to WebAssembly and running in this tab. Type any address (or any text: words that aren't part of an address are left out, phone numbers are labeled, and the address score says whether it's an address at all). Nothing leaves your browser.</p>
+    <p>The OpenAddresses token model, compiled to WebAssembly and running in this tab. Type any address (or any text: words that aren't part of an address are left out, phone numbers are labeled, and the address score says whether it's an address at all). Street, unit and region abbreviations are also expanded to their full form. Nothing leaves your browser.</p>
    </div>
    <div class="facts">
     <div class="fact"><b id="f-size">18.3 MB</b><span>int8 model</span></div>
@@ -133,7 +135,9 @@ footer a{color:var(--air)}
    <h2>Components</h2>
    <p class="note">Offsets index into the text as typed (JavaScript string indices), so text.slice(start, end) gives the value.</p>
    <div class="panel">
-    <table><thead><tr><th>Label</th><th>Value</th></tr></thead><tbody id="comps"></tbody></table>
+    <table><thead><tr><th>Label</th><th>Value</th><th>Expanded</th></tr></thead><tbody id="comps"></tbody></table>
+    <div class="row"><label class="note" for="cc" style="margin:0">Country (optional)</label><input id="cc" type="text" maxlength="24" spellcheck="false" autocomplete="off" placeholder="US, DE, Deutschland" aria-describedby="cc-note"></div>
+    <p class="note" id="cc-note" style="margin-top:8px">A country sharpens the expansion: <code>Str.</code> with DE, <code>CA</code> with US. Without one it uses a country component, a postcode shape, or the words themselves.</p>
     <div class="row"><button class="b" id="copy" type="button">Copy JSON</button><span class="note" id="copied" style="margin:0"></span></div>
     <pre id="json"></pre>
    </div>
@@ -170,7 +174,7 @@ footer a{color:var(--air)}
 <section class="band use">
  <div class="wrap">
   <h2>Use it in your code</h2>
-  <p class="note">One model file, the same Rust core everywhere: a C interface with thin wrappers for each language, and this WebAssembly build for JavaScript. Every library parses single addresses, scores whether text is an address at all, and extracts every address and phone number from long text such as a web page. Components come back in input order with offsets into your string.</p>
+  <p class="note">One model file, the same Rust core everywhere: a C interface with thin wrappers for each language, and this WebAssembly build for JavaScript. Every library parses single addresses, scores whether text is an address at all, extracts every address and phone number from long text such as a web page, and expands abbreviations in the street, unit and region (<code>N Main St</code> to <code>North Main Street</code>, <code>Hauptstr.</code> to <code>Hauptstraße</code>, <code>CA</code> to <code>California</code>). Components come back in input order with offsets into your string.</p>
   <div class="links"><a class="b p" href="model.bin" download>Download model.bin (18.3 MB)</a><a class="b" href="https://github.com/openaddresses/extracter">Source on GitHub</a><a class="b" href="https://github.com/openaddresses/extracter/tree/main/bindings">Library docs</a><a class="b" href="https://github.com/openaddresses/extracter/releases">Prebuilt libraries</a></div>
   <div class="tabs" role="tablist" aria-label="Language"><button class="tab" type="button" role="tab" id="tab-0" aria-selected="true" aria-controls="code-0">Python</button><button class="tab" type="button" role="tab" id="tab-1" aria-selected="false" aria-controls="code-1">JavaScript</button><button class="tab" type="button" role="tab" id="tab-2" aria-selected="false" aria-controls="code-2">Rust</button><button class="tab" type="button" role="tab" id="tab-3" aria-selected="false" aria-controls="code-3">Go</button><button class="tab" type="button" role="tab" id="tab-4" aria-selected="false" aria-controls="code-4">Java</button><button class="tab" type="button" role="tab" id="tab-5" aria-selected="false" aria-controls="code-5">C++</button><button class="tab" type="button" role="tab" id="tab-6" aria-selected="false" aria-controls="code-6">C</button><button class="tab" type="button" role="tab" id="tab-7" aria-selected="false" aria-controls="code-7">From libpostal</button></div>
   <div class="codebox"><pre class="code" id="code-0" role="tabpanel" aria-labelledby="tab-0"><code># from a clone of https://github.com/openaddresses/extracter
@@ -187,7 +191,13 @@ parser.parse_many(lines)  # releases the GIL
 parser.address_score(&quot;hello, how are you?&quot;)   # ~0.0; an address scores ~1.0
 # addresses and phone numbers anywhere in a web page or email, however long
 for m in parser.extract(page_text):
-    print(m[&quot;kind&quot;], m[&quot;text&quot;], m[&quot;score&quot;], m[&quot;components&quot;])   # kind: &quot;address&quot; or &quot;phone&quot;</code></pre><pre class="code" id="code-1" role="tabpanel" aria-labelledby="tab-1" hidden><code>// browsers and Node; the module loads addressparser.wasm from beside itself
+    print(m[&quot;kind&quot;], m[&quot;text&quot;], m[&quot;score&quot;], m[&quot;components&quot;])   # kind: &quot;address&quot; or &quot;phone&quot;
+
+# expand abbreviations in the street, unit and region: &quot;N Main St&quot; -&gt; &quot;North Main Street&quot;, &quot;CA&quot; -&gt; &quot;California&quot;
+from addressparser_native import normalize
+normalize(parser.parse(&quot;221B N Baker St. Apt 4B, Sacramento, CA 95814&quot;), country=&quot;US&quot;)
+# [(&#x27;house_number&#x27;, &#x27;221B&#x27;, &#x27;221B&#x27;), (&#x27;street&#x27;, &#x27;N Baker St.&#x27;, &#x27;North Baker Street&#x27;), ...]
+normalize([(&quot;street&quot;, &quot;Hauptstr.&quot;)], country=&quot;DE&quot;)   # [(&#x27;street&#x27;, &#x27;Hauptstr.&#x27;, &#x27;Hauptstraße&#x27;)]</code></pre><pre class="code" id="code-1" role="tabpanel" aria-labelledby="tab-1" hidden><code>// browsers and Node; the module loads addressparser.wasm from beside itself
 import { AddressParser } from &quot;https://openaddresses.github.io/extracter/addressparser.mjs&quot;;
 
 const parser = await AddressParser.load({ model: &quot;https://openaddresses.github.io/extracter/model.bin&quot; });
@@ -202,7 +212,11 @@ parser.parse(&quot;10 Downing Street, London SW1A 2AA&quot;);
 parser.addressScore(&quot;hello, how are you?&quot;);   // ~0; an address scores ~1
 // addresses and phone numbers anywhere in a web page or email, however long
 for (const m of parser.extract(pageText))
-  console.log(m.kind, m.text, m.score, m.components);   // kind: &quot;address&quot; or &quot;phone&quot;</code></pre><pre class="code" id="code-2" role="tabpanel" aria-labelledby="tab-2" hidden><code># Cargo.toml
+  console.log(m.kind, m.text, m.score, m.components);   // kind: &quot;address&quot; or &quot;phone&quot;
+
+// expand abbreviations in the street, unit and region: &quot;N Main St&quot; -&gt; &quot;North Main Street&quot;, &quot;CA&quot; -&gt; &quot;California&quot;
+parser.parseNormalized(&quot;221B N Baker St. Apt 4B, Sacramento, CA 95814&quot;, { country: &quot;US&quot; });
+// [..., { label: &quot;street&quot;, value: &quot;N Baker St.&quot;, normalized: &quot;North Baker Street&quot;, start: 5, end: 16 }, ...]</code></pre><pre class="code" id="code-2" role="tabpanel" aria-labelledby="tab-2" hidden><code># Cargo.toml
 [dependencies]
 addressparser = { git = &quot;https://github.com/openaddresses/extracter&quot; }
 
@@ -216,7 +230,12 @@ parser.address_score(&quot;hello, how are you?&quot;);   // Some(~0.0)
 // addresses and phone numbers anywhere in a long text
 for m in parser.extract(&amp;page_text, 0.5) {
     println!(&quot;{} {} {:?}&quot;, m.kind, m.text, m.score);   // m.components too
-}</code></pre><pre class="code" id="code-3" role="tabpanel" aria-labelledby="tab-3" hidden><code>// build the native library first:
+}
+
+// expand abbreviations: &quot;N Main St&quot; -&gt; &quot;North Main Street&quot;, &quot;CA&quot; -&gt; &quot;California&quot;
+let parts = parser.parse(&quot;221B N Baker St. Apt 4B, Sacramento, CA 95814&quot;);
+let pairs: Vec&lt;(&amp;str, &amp;str)&gt; = parts.iter().map(|c| (c.label, c.value.as_str())).collect();
+addressparser::normalize::normalize(&amp;pairs, None, Some(&quot;US&quot;));   // one String per component</code></pre><pre class="code" id="code-3" role="tabpanel" aria-labelledby="tab-3" hidden><code>// build the native library first:
 //   cargo build --release --manifest-path rust/Cargo.toml
 //   export CGO_LDFLAGS=&quot;-L$PWD/rust/target/release&quot;
 import addressparser &quot;github.com/openaddresses/extracter/bindings/go&quot;
@@ -234,7 +253,13 @@ score, _ := p.AddressScore(&quot;hello, how are you?&quot;)   // ~0; an address 
 // addresses and phone numbers anywhere in a long text
 for _, m := range p.Extract(pageText, 0.5) {
     fmt.Println(m.Kind, m.Text, m.Score, m.Components)   // Kind: &quot;address&quot; or &quot;phone&quot;
-}</code></pre><pre class="code" id="code-4" role="tabpanel" aria-labelledby="tab-4" hidden><code>// bindings/java (Java 8+, JNA); run with -Djna.library.path=rust/target/release
+}
+
+// expand abbreviations: &quot;N Main St&quot; -&gt; &quot;North Main Street&quot;, &quot;CA&quot; -&gt; &quot;California&quot;
+for _, c := range p.ParseNormalized(&quot;221B N Baker St. Apt 4B, Sacramento, CA 95814&quot;, &quot;&quot;, &quot;US&quot;) {
+    fmt.Println(c.Label, c.Value, c.Normalized)
+}
+addressparser.Normalize(&quot;street&quot;, &quot;Hauptstr.&quot;, &quot;&quot;, &quot;DE&quot;, &quot;&quot;)   // &quot;Hauptstraße&quot;; no model needed</code></pre><pre class="code" id="code-4" role="tabpanel" aria-labelledby="tab-4" hidden><code>// bindings/java (Java 8+, JNA); run with -Djna.library.path=rust/target/release
 import org.openaddresses.addressparser.AddressParser;
 
 try (AddressParser parser = AddressParser.open(&quot;model.bin&quot;)) {
@@ -247,7 +272,12 @@ try (AddressParser parser = AddressParser.open(&quot;model.bin&quot;)) {
 // addresses and phone numbers anywhere in a long text (inside the try block)
 for (Match m : parser.extract(pageText, 0.5f))
     System.out.println(m.kind + &quot;: &quot; + m.text + &quot; &quot; + m.components);
-Float score = parser.addressScore(&quot;hello, how are you?&quot;);   // ~0</code></pre><pre class="code" id="code-5" role="tabpanel" aria-labelledby="tab-5" hidden><code>// bindings/cpp/addressparser.hpp (header-only, C++17); link with -laddressparser
+Float score = parser.addressScore(&quot;hello, how are you?&quot;);   // ~0
+
+// expand abbreviations: &quot;N Main St&quot; -&gt; &quot;North Main Street&quot;, &quot;CA&quot; -&gt; &quot;California&quot;
+for (Component c : parser.parseNormalized(&quot;221B N Baker St. Apt 4B, Sacramento, CA 95814&quot;, null, &quot;US&quot;))
+    System.out.println(c.label + &quot;: &quot; + c.value + &quot; -&gt; &quot; + c.normalized);
+AddressParser.normalize(&quot;street&quot;, &quot;Hauptstr.&quot;, null, &quot;DE&quot;, null);   // &quot;Hauptstraße&quot;; static, no model</code></pre><pre class="code" id="code-5" role="tabpanel" aria-labelledby="tab-5" hidden><code>// bindings/cpp/addressparser.hpp (header-only, C++17); link with -laddressparser
 #include &quot;addressparser.hpp&quot;
 
 addressparser::Parser parser(&quot;model.bin&quot;);
@@ -258,7 +288,12 @@ auto fields = parser.parse_map(&quot;10 Downing Street, London SW1A 2AA&quot;); 
 // addresses and phone numbers anywhere in a long text
 for (const auto &amp;m : parser.extract(page_text))
     std::cout &lt;&lt; m.kind &lt;&lt; &quot;: &quot; &lt;&lt; m.text &lt;&lt; &quot;\n&quot;;   // m.score, m.components
-auto score = parser.address_score(&quot;hello, how are you?&quot;);   // std::optional&lt;float&gt;</code></pre><pre class="code" id="code-6" role="tabpanel" aria-labelledby="tab-6" hidden><code>/* bindings/c/addressparser.h; link with -laddressparser */
+auto score = parser.address_score(&quot;hello, how are you?&quot;);   // std::optional&lt;float&gt;
+
+// expand abbreviations: &quot;N Main St&quot; -&gt; &quot;North Main Street&quot;, &quot;CA&quot; -&gt; &quot;California&quot;
+for (const auto &amp;c : parser.parse_normalized(&quot;221B N Baker St. Apt 4B, Sacramento, CA 95814&quot;, &quot;&quot;, &quot;US&quot;))
+    std::cout &lt;&lt; c.value &lt;&lt; &quot; -&gt; &quot; &lt;&lt; c.normalized &lt;&lt; &quot;\n&quot;;
+addressparser::Parser::normalize(&quot;street&quot;, &quot;Hauptstr.&quot;, &quot;&quot;, &quot;DE&quot;);   // &quot;Hauptstraße&quot;; static, no model</code></pre><pre class="code" id="code-6" role="tabpanel" aria-labelledby="tab-6" hidden><code>/* bindings/c/addressparser.h; link with -laddressparser */
 #include &quot;addressparser.h&quot;
 
 char *err = NULL;
@@ -277,6 +312,10 @@ for (size_t i = 0; i &lt; ap_matches_len(ms); i++) {
     ap_match m = ap_matches_get(ms, i);   /* m.kind, m.text, m.score, m.components */
 }
 ap_matches_free(ms);
+/* expand abbreviations in the street, unit and region; see normalize_example.c */
+ap_result *n = ap_result_normalize(r2, NULL, &quot;US&quot;);   /* r2: an ap_parse result */
+char *s2 = ap_normalize_value(&quot;street&quot;, &quot;Hauptstr.&quot;, 9, NULL, &quot;DE&quot;, NULL);   /* &quot;Hauptstraße&quot; */
+ap_result_free(n); ap_string_free(s2);
 ap_parser_free(p);</code></pre><pre class="code" id="code-7" role="tabpanel" aria-labelledby="tab-7" hidden><code>// Switching from libpostal: each library also has libpostal&#x27;s parser interface.
 // Same (value, label) results: lowercased values, libpostal label names.
 
@@ -399,7 +438,9 @@ const saved = store.get("ap.q"); if (saved) $("q").value = saved;
 // offsets are JavaScript string indices into the text as typed
 function parse(text) {
   const r = X.explain(text);
-  return {score: r.score, components: r.components.map(c => [c.label, c.value, c.start, c.end]),
+  const country = $("cc").value.trim() || null;
+  const norm = X.normalize(r.components, {country});
+  return {score: r.score, components: r.components.map((c, i) => [c.label, c.value, c.start, c.end, norm[i].normalized]),
           tokens: r.tokens.map(t => [t.start, t.end, t.tags.map(x => [x.tag, x.p])])};
 }
 
@@ -427,9 +468,9 @@ function render() {
   $("marked").innerHTML = text.trim() ? segments(text, r.components).map(([l, s]) => l
     ? `<span class="seg on" style="${cvar(l)}"><span class="t">${esc(s)}</span><span class="l">${NICE[l] || esc(l)}</span></span>`
     : `<span class="seg"><span class="t">${esc(s)}</span></span>`).join("") : `<span class="note">Type an address above.</span>`;
-  $("comps").innerHTML = r.components.length ? r.components.map(([l, v]) => `<tr style="${cvar(l)}"><td class="lab">${NICE[l] || esc(l)}</td><td class="val">${esc(v)}</td></tr>`).join("")
-    : `<tr><td colspan="2" class="note">No components found.</td></tr>`;
-  $("json").textContent = JSON.stringify(r.components.map(([label, value, start, end]) => ({label, value, start, end})), null, 1);
+  $("comps").innerHTML = r.components.length ? r.components.map(([l, v, , , n]) => `<tr style="${cvar(l)}"><td class="lab">${NICE[l] || esc(l)}</td><td class="val">${esc(v)}</td>${n !== v ? `<td class="val exp">${esc(n)}</td>` : "<td></td>"}</tr>`).join("")
+    : `<tr><td colspan="3" class="note">No components found.</td></tr>`;
+  $("json").textContent = JSON.stringify(r.components.map(([label, value, start, end, normalized]) => ({label, value, start, end, normalized})), null, 1);
   $("toks").innerHTML = r.tokens.map(([a, b, top]) => {
     const [tag, p] = top[0], lab = tag === "O" ? "none" : tag.slice(2), alt = top[1];
     return `<div class="w" title="${esc(text.slice(a, b))}">${esc(text.slice(a, b))}</div>
@@ -485,6 +526,8 @@ function runBatch() {
 
 let batchResults = null;
 $("q").addEventListener("input", () => { $("q").style.height = "auto"; $("q").style.height = $("q").scrollHeight + "px"; render(); });
+$("cc").value = store.get("ap.cc") || "";
+$("cc").addEventListener("input", () => { store.set("ap.cc", $("cc").value); render(); });
 $("chips").addEventListener("click", e => { const b = e.target.closest(".chip"); if (!b) return; $("q").value = EXAMPLES[+b.dataset.i][1]; $("q").dispatchEvent(new Event("input")); });
 $("run").addEventListener("click", () => { batchResults = runBatch(); });
 $("xrun").addEventListener("click", () => { xResults = runExtract(); });
